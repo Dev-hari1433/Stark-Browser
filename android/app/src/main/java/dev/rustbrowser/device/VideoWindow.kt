@@ -33,6 +33,11 @@ class VideoWindow(
     /** Whether the app is that window right now. */
     val small: StateFlow<Boolean> = _small.asStateFlow()
 
+    private val _hasVideo = MutableStateFlow(false)
+
+    /** Whether the button for the window has something to show, also while it rests. */
+    val hasVideo: StateFlow<Boolean> = _hasVideo.asStateFlow()
+
     private data class Plan(val video: VideoSize, val playing: Boolean, val allowed: Boolean, val inPage: Boolean, val area: Rect?) {
         /** A video that rests does not follow the user out of the app. */
         val opens get() = playing && allowed
@@ -56,6 +61,7 @@ class VideoWindow(
             inPage != null -> Plan(inPage, playback.playing, allowedInPage, inPage = true, area = null)
             else -> null
         }
+        _hasVideo.value = plan != null && isPossible
         send()
     }
 
@@ -115,9 +121,17 @@ class VideoWindow(
     }
 
     /** Also for the Back button, which Android does not count as leaving. Returns whether it opens. */
-    fun open(): Boolean {
-        val now = plan?.takeIf { it.opens } ?: return false
-        if (!isPossible || activity.isInPictureInPictureMode) return false
+    fun open(): Boolean = enter(plan?.takeIf { it.opens })
+
+    /** The user presses the button for it. Returns what to tell if it does not open. */
+    fun openNow(): Int? = when {
+        enter(plan) -> null
+        !isAllowed() -> R.string.small_window_forbidden
+        else -> R.string.small_window_failed
+    }
+
+    private fun enter(now: Plan?): Boolean {
+        if (now == null || !isPossible || activity.isInPictureInPictureMode) return false
         var opens = false
         attempt { opens = activity.enterPictureInPictureMode(params(now)) }
         return opens

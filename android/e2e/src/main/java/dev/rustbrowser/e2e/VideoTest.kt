@@ -189,6 +189,22 @@ class VideoTest : FeatureTest() {
         Log.i("E2E", "RESULT video: full screen, small window and back")
     }
 
+    /** The button next to the address, as in other browsers. The app does not have to be left for it. */
+    @Test
+    fun aButtonOpensTheSmallWindow() {
+        assertEquals("nothing to show yet", null, app.find(By.desc(SMALL_WINDOW), 1_000))
+        play()
+        app.see(By.desc(SMALL_WINDOW))
+        app.screenshot("small-window-button")
+        app.tap(By.desc(SMALL_WINDOW))
+        app.waitUntil("it is a small window") { isSmallWindow() }
+        assertItGoesOn("it plays in the small window")
+        site.waitForWords("covers the page")
+        app.shell("am start -n $APP/.MainActivity")
+        app.waitUntil("it is large again") { !isSmallWindow() }
+        site.waitForWords("part of the page")
+    }
+
     /** As most videos are watched: in the page, with other things around them. */
     @Test
     fun aVideoInThePageBecomesASmallWindow() {
@@ -275,6 +291,7 @@ class VideoTest : FeatureTest() {
         /** Newer versions of Android write the names, older ones the numbers. */
         val PLAYING = listOf("PLAYING", "3")
         val PAUSED = listOf("PAUSED", "2")
+        const val SMALL_WINDOW = "Play in a small window"
         val NOTICES = listOf("/noticed-hidden", "/noticed-blur", "/noticed-size")
     }
 }

@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
             val theme = settings?.theme ?: Theme.DARK
             LaunchedEffect(settings?.theme) { settings?.theme?.let(::rememberForStart) }
             BrowserTheme(theme, dynamic = settings?.dynamicColors == true) {
-                CompositionLocalProvider(LocalFavicons provides engine.icons) { BrowserScreen(engine, videoWindow.small, wanted, videoWindow::open) }
+                CompositionLocalProvider(LocalFavicons provides engine.icons) { BrowserScreen(engine, videoWindow, wanted) }
             }
         }
     }

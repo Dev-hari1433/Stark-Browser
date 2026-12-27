@@ -156,6 +156,8 @@ class ToolbarActions(
     val onVoice: () -> Unit,
     val onCustomizeHome: () -> Unit,
     val onMenu: () -> Unit,
+    /** Moves the video of the page into the small window. Null while there is none. */
+    val onSmallWindow: (() -> Unit)? = null,
 )
 
 /** What the user chose for the bars. */
@@ -190,6 +192,10 @@ fun AddressBar(
 ) {
     if (wide) NavigationButtons(tab, engine)
     SwipedAddress(tab, tabs, engine, actions, Modifier.weight(1f))
+    val onSmallWindow = actions.onSmallWindow
+    if (tab?.shownUrl != null && onSmallWindow != null) {
+        ActionButton(painterResource(R.drawable.ic_small_window), R.string.open_small_window, onSmallWindow)
+    }
     if (tab != null && tab.shownUrl != null) ShieldIndicator(tab, actions.onShields)
     ShortcutButton(choices.shortcut, tab, engine, actions)
     if (wide) {

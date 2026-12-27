@@ -106,7 +106,6 @@ import dev.rustbrowser.ffi.TabInfo
 import dev.rustbrowser.ffi.ToolbarPosition
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -122,14 +121,13 @@ private enum class Overlay { MENU, SITE_INFO, SHIELDS, CUSTOMIZE, PAGE_DETAILS, 
 @Composable
 fun BrowserScreen(
     engine: BrowserEngine,
-    /** Whether the app is only the small window of a video. */
-    smallWindow: StateFlow<Boolean>,
+    /** The small window of a video, which can be all there is of the app. */
+    videoWindow: VideoWindow,
     /** A screen to show, set from outside of the app. */
     wanted: MutableStateFlow<Screen?>,
-    /** Leaves the app for the small window, and returns whether there is something to show in it. */
-    openSmallWindow: () -> Boolean,
 ) {
-    val small by smallWindow.collectOnMainThread()
+    val small by videoWindow.small.collectOnMainThread()
+    val hasVideo by videoWindow.hasVideo.collectOnMainThread()
     val state by engine.state.collectOnMainThread()
     val settings by engine.settings.collectOnMainThread()
     val failure by engine.failure.collectOnMainThread()
@@ -206,7 +204,7 @@ fun BrowserScreen(
     // The later ones go first. With none of them, the app is left but goes on. Android 12 and
     // later do that by themselves, but only if the app was started from the home screen.
     val activity = LocalActivity.current
-    BackHandler { if (!openSmallWindow()) activity?.moveTaskToBack(true) }
+    BackHandler { if (!videoWindow.open()) activity?.moveTaskToBack(true) }
     BackHandler(enabled = tab.canLeavePage) { engine.send { goBack() } }
     BackHandler(enabled = tab?.readerActive == true && !tab.home) { engine.send { toggleReader() } }
     BackHandler(enabled = finding, onBack = ::stopFinding)
@@ -266,6 +264,11 @@ fun BrowserScreen(
         onVoice = listen,
         onCustomizeHome = { overlay = Overlay.CUSTOMIZE },
         onMenu = { overlay = Overlay.MENU },
+        onSmallWindow = if (hasVideo) {
+            { videoWindow.openNow()?.let { engine.showMessage(resources.getString(it)) } }
+        } else {
+            null
+        },
     )
     val siblings = remember(state.tabs, tab?.private) { state.tabs.filter { it.private == (tab?.private == true) } }
     val group = remember(state.tabs, state.groups, tab?.id, settings?.tabGroups) {
