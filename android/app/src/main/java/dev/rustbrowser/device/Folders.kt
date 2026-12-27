@@ -3,10 +3,14 @@ package dev.rustbrowser.device
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.FileUtils
 import android.provider.DocumentsContract
 import android.util.Log
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 /** Folders that the user picked for downloads, which only Android's own file picker can name. */
 object Folders {
@@ -38,12 +42,17 @@ object Folders {
             ?: throw IOException("No new file in $folder")
         try {
             val output = resolver.openOutputStream(target) ?: throw IOException("No access to $target")
-            output.use { file.inputStream().use { input -> input.copyTo(it) } }
+            output.use { file.inputStream().use { input -> copyFast(input, it) } }
         } catch (error: Exception) {
             runCatching { DocumentsContract.deleteDocument(resolver, target) }
             throw error
         }
         return target
+    }
+
+    /** Within the system where it can do that, and otherwise in large parts. */
+    fun copyFast(input: InputStream, output: OutputStream) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) FileUtils.copy(input, output) else input.copyTo(output, 1 shl 20)
     }
 
     private const val TAG = "RustBrowser"

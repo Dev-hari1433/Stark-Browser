@@ -3,18 +3,18 @@
 //! This is only the transport. The list of downloads, what is paused and what to
 //! retry later are decided in `browser-core`.
 //!
-//! The part file is the single source of truth about how much has arrived: it only
-//! ever holds a correct beginning of the file, so a download can be cancelled at
-//! any moment by dropping the future.
+//! The part file is the single source of truth about how much has arrived: it holds a
+//! correct beginning of the file, or has a map of its holes next to it (see `pieces`), so
+//! a download can be cancelled at any moment by dropping the future.
 
-use std::fs::{File, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use http::header::{
-    ACCEPT_ENCODING, CONTENT_DISPOSITION, CONTENT_RANGE, CONTENT_TYPE, DATE, ETAG, HeaderMap,
-    HeaderName, IF_RANGE, LAST_MODIFIED, RANGE,
+    ACCEPT_ENCODING, ACCEPT_RANGES, AUTHORIZATION, CONTENT_DISPOSITION, CONTENT_RANGE,
+    CONTENT_TYPE, COOKIE, DATE, ETAG, HeaderMap, HeaderName, IF_RANGE, LAST_MODIFIED, RANGE,
 };
 use http::{HeaderValue, Response, StatusCode};
 use http_body_util::BodyExt;
@@ -25,16 +25,19 @@ use thiserror::Error;
 use url::Url;
 
 use crate::client::{HttpClient, HttpError};
+use crate::pieces::{self, Map, Source};
 
 /// How long the server may stay silent before the connection is given up.
-const HEAD_TIMEOUT: Duration = Duration::from_secs(60);
-const STALL_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const HEAD_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_FAILURES: u32 = 4;
 const BACKOFF: Duration =
     if cfg!(test) { Duration::from_millis(5) } else { Duration::from_secs(1) };
+/// For a question whose answer only decides about the way.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(4);
 /// After this much new data a connection counts as working again.
 const REAL_PROGRESS: u64 = 1024 * 1024;
-const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
+pub(crate) const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
 
 const MAX_NAME_CHARACTERS: usize = 120;
 /// File systems allow 255 bytes; this leaves room for a suffix like ` (2).part`.
@@ -52,6 +55,8 @@ pub struct Transfer {
     pub part: PathBuf,
     /// The last one reported by [`Started`]; without it the download starts over.
     pub validator: Option<Validator>,
+    /// The server has given this file before, so that a refusal is worth another try.
+    pub proven: bool,
 }
 
 /// Tells whether the file on the server is still the same one.
@@ -181,6 +186,52 @@ fn is_strong(tag: &str) -> bool {
     tag.len() >= 2 && tag.len() <= MAX_VALIDATOR && tag.starts_with('"') && tag.ends_with('"')
 }
 
+/// How much of a file has arrived.
+pub fn stored(part: &Path) -> io::Result<u64> {
+    Ok(match Map::load(part)? {
+        Some(map) => map.received(),
+        None => size_of(part)?,
+    })
+}
+
+/// Deletes a part file with everything that belongs to it.
+pub fn delete(part: &Path) -> io::Result<()> {
+    // The file goes first: a map alone means nothing.
+    match fs::remove_file(part) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    Map::delete(part)
+}
+
+/// Whether `file` is, or belongs to, the part file of a download.
+pub fn belongs_to(file: &Path, part: &Path) -> bool {
+    file == part || file == pieces::map_path(part)
+}
+
+/// Whether a file of this size is worth several connections.
+pub fn is_large(total: u64) -> bool {
+    total >= pieces::WORTH_IT
+}
+
+/// Whether the server would also give this file in pieces, and to this client as well.
+pub async fn comes_in_pieces(client: &HttpClient, transfer: &Transfer, total: u64) -> bool {
+    let mut headers = transfer.headers.clone();
+    headers.push((ACCEPT_ENCODING, HeaderValue::from_static("identity")));
+    headers.push((RANGE, HeaderValue::from_static("bytes=0-0")));
+    let answer = tokio::time::timeout(PROBE_TIMEOUT, client.get(&transfer.url, headers)).await;
+    let Ok(Ok(response)) = answer else { return false };
+    let range = response.headers().get(CONTENT_RANGE).and_then(|value| value.to_str().ok());
+    let expected = ContentRange::Part { start: 0, end: 1, total: Some(total) };
+    let current = Validator::from_headers(response.headers());
+    let is_same = match (&transfer.validator, &current) {
+        (_, None) => false,
+        (Some(old), Some(new)) => !old.contradicts(new),
+        (None, Some(_)) => true,
+    };
+    response.status() == 206 && range.and_then(ContentRange::parse) == Some(expected) && is_same
+}
+
 enum Outcome {
     Finished(u64),
     /// The server's idea of the file does not fit what is on disk.
@@ -198,10 +249,10 @@ pub async fn fetch(
     mut on_event: impl FnMut(Event) + Send,
 ) -> Result<u64, DownloadError> {
     let mut validator = transfer.validator.clone();
-    let mut accepted = false;
+    let mut accepted = transfer.proven;
     let mut started_over = false;
     let mut failures = 0;
-    let mut furthest = size_of(&transfer.part)?;
+    let mut furthest = stored(&transfer.part)?;
     loop {
         let result = attempt(client, transfer, &mut validator, |event| {
             accepted = true;
@@ -221,7 +272,7 @@ pub async fn fetch(
             Err(error) => error,
         };
 
-        let size = size_of(&transfer.part)?;
+        let size = stored(&transfer.part)?;
         if size >= furthest.saturating_add(REAL_PROGRESS) {
             failures = 0;
         }
@@ -241,16 +292,24 @@ async fn attempt(
     validator: &mut Option<Validator>,
     mut on_event: impl FnMut(Event) + Send,
 ) -> Result<Outcome, DownloadError> {
-    let existing = size_of(&transfer.part)?;
-    let condition =
-        validator.as_ref().filter(|_| existing > 0).and_then(|validator| validator.if_range());
-    let offset = if condition.is_some() { existing } else { 0 };
+    let holes = Map::load(&transfer.part)?;
+    let next = match &holes {
+        Some(map) => map.missing.first().map_or(map.total, |hole| hole.0),
+        None => size_of(&transfer.part)?,
+    };
+    let condition = validator
+        .as_ref()
+        .filter(|_| next > 0 || holes.is_some())
+        .and_then(|validator| validator.if_range());
+    let resumes = condition.is_some();
+    let offset = if resumes { next } else { 0 };
 
     let ours = [RANGE, IF_RANGE, ACCEPT_ENCODING];
     let mut headers: Vec<_> =
         transfer.headers.iter().filter(|(name, _)| !ours.contains(name)).cloned().collect();
     // Compression would make sizes and ranges refer to something else than the file.
     headers.push((ACCEPT_ENCODING, HeaderValue::from_static("identity")));
+    let mut more = headers.clone();
     if let Some(condition) = condition {
         let range = HeaderValue::from_str(&format!("bytes={offset}-"));
         headers.push((RANGE, range.map_err(|error| DownloadError::Disk(io::Error::other(error)))?));
@@ -263,9 +322,8 @@ async fn attempt(
         .map_err(|_| DownloadError::Connection("the server took too long to answer".into()))??;
 
     let status = response.status();
-    let mismatch = || match offset {
-        0 => Err(DownloadError::Status(status)),
-        _ => Ok(Outcome::Mismatch(status)),
+    let mismatch = || {
+        if resumes { Ok(Outcome::Mismatch(status)) } else { Err(DownloadError::Status(status)) }
     };
     let current = Validator::from_headers(response.headers());
     let changed = match (&*validator, &current) {
@@ -280,14 +338,16 @@ async fn attempt(
         (200 | 203, _) => (0, announced, announced),
         (206, Some(ContentRange::Part { start, end, total }))
             if start == offset
-                && !(changed && offset > 0)
+                && !(changed && resumes)
+                && holes.as_ref().is_none_or(|map| !resumes || total == Some(map.total))
                 && announced.is_none_or(|length| length == end - start) =>
         {
             (start, Some(end), total)
         }
         (416, Some(ContentRange::Unsatisfied { total }))
-            if offset > 0 && total == offset && !changed =>
+            if resumes && total == offset && !changed =>
         {
+            Map::delete(&transfer.part)?;
             on_event(Event::Progress { received: offset });
             return Ok(Outcome::Finished(offset));
         }
@@ -295,8 +355,10 @@ async fn attempt(
         _ => return Err(DownloadError::Status(status)),
     };
 
+    // Holes only count if the server goes on with the first of them.
+    let holes = holes.filter(|_| resumes && status == 206);
     let mut file = OpenOptions::new().create(true).append(true).open(&transfer.part)?;
-    if start == 0 {
+    if start == 0 && holes.is_none() {
         // Before the new validator is reported: it must never be stored together
         // with data from the previous version of the file.
         file.set_len(0)?;
@@ -304,13 +366,33 @@ async fn attempt(
     } else if current.is_some() {
         *validator = current;
     }
+    if holes.is_none() {
+        Map::delete(&transfer.part)?;
+    }
     on_event(Event::Started(Started {
         file_name: file_name(disposition(response.headers()).as_deref(), &url, mime(&response)),
         mime: mime(&response).map(str::to_ascii_lowercase),
         total,
-        resumed_at: start,
+        resumed_at: holes.as_ref().map_or(start, Map::received),
         validator: validator.clone(),
     }));
+
+    let condition = validator.as_ref().and_then(Validator::if_range);
+    let gives_ranges = status == 206
+        || response.headers().get(ACCEPT_RANGES).is_some_and(|it| it.as_bytes() == b"bytes");
+    let holes = holes.or_else(|| {
+        let total = total.filter(|total| gives_ranges && total - start >= pieces::WORTH_IT)?;
+        Some(Map { total, missing: vec![(start, total)] })
+    });
+    if let (Some(map), Some(condition)) = (holes, condition) {
+        drop(file);
+        if url.origin() != transfer.url.origin() {
+            more.retain(|(name, _)| ![COOKIE, AUTHORIZATION].contains(name));
+        }
+        let source = Source { client, url, headers: more, condition };
+        let size = pieces::receive(&source, response, &transfer.part, map, &mut on_event).await?;
+        return Ok(Outcome::Finished(size));
+    }
 
     let mut progress = Progress { received: start, reported: start, at: Instant::now() };
     let result = receive(response, &mut file, end, &mut progress, &mut on_event).await;
@@ -323,8 +405,6 @@ async fn attempt(
     if total.or(end).is_some_and(|size| progress.received < size) {
         return Err(DownloadError::Interrupted("the server stopped early".into()));
     }
-    // Can take seconds. Nothing is written any more, so it may outlive a cancellation.
-    tokio::task::spawn_blocking(move || file.sync_all()).await.map_err(io::Error::other)??;
     Ok(Outcome::Finished(progress.received))
 }
 
@@ -379,7 +459,7 @@ fn size_of(path: &Path) -> io::Result<u64> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum ContentRange {
+pub(crate) enum ContentRange {
     /// `end` is exclusive, unlike in the header.
     Part {
         start: u64,
@@ -392,7 +472,7 @@ enum ContentRange {
 }
 
 impl ContentRange {
-    fn parse(value: &str) -> Option<Self> {
+    pub(crate) fn parse(value: &str) -> Option<Self> {
         let (unit, value) = value.trim().split_once(' ')?;
         if !unit.eq_ignore_ascii_case("bytes") {
             return None;
@@ -698,7 +778,7 @@ mod tests {
                 (http::header::COOKIE, HeaderValue::from_static("a=b")),
                 (RANGE, HeaderValue::from_static("bytes=1-2")),
             ];
-            Transfer { url: self.url.clone(), headers, part: self.part(), validator }
+            Transfer { url: self.url.clone(), headers, part: self.part(), validator, proven: false }
         }
 
         async fn fetch(&mut self, validator: Option<Validator>) -> Result<u64, DownloadError> {
@@ -772,7 +852,13 @@ mod tests {
         .await;
         let folder = tempfile::tempdir().unwrap();
         let part = folder.path().join("large.part");
-        let transfer = Transfer { url, headers: Vec::new(), part: part.clone(), validator: None };
+        let transfer = Transfer {
+            url,
+            headers: Vec::new(),
+            part: part.clone(),
+            validator: None,
+            proven: false,
+        };
         let task = tokio::spawn(async move {
             let (begin, mut events) = (Instant::now(), 0);
             let size = fetch(&client(), &transfer, |_| events += 1).await.unwrap();

@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.mozilla.geckoview.GeckoSession
 
 /**
  * Owns the browser and what serves it, which have to outlive every activity.
@@ -67,6 +68,7 @@ class BrowserApplication : Application() {
         dataDir = directory.path,
         millisSinceLaunch = (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()).toUInt(),
         engineVersion = "GeckoView ${BuildConfig.GECKOVIEW_VERSION}",
+        userAgent = GeckoSession.getDefaultUserAgent(),
     )
 
     @Suppress("DEPRECATION") // Android 14 and later only send two of these; older ones all.

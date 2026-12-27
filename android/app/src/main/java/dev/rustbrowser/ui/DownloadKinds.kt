@@ -12,10 +12,12 @@ import java.time.ZoneId
 
 /** What the list of downloads can be narrowed to. */
 enum class DownloadKind(@get:StringRes val label: Int, @get:DrawableRes val icon: Int) {
-    VIDEO(R.string.kind_video, R.drawable.ic_video),
-    AUDIO(R.string.kind_audio, R.drawable.ic_audio),
     IMAGES(R.string.kind_images, R.drawable.ic_image),
+    VIDEO(R.string.kind_video, R.drawable.ic_video),
     DOCUMENTS(R.string.kind_documents, R.drawable.ic_document),
+    AUDIO(R.string.kind_audio, R.drawable.ic_audio),
+    APPS(R.string.kind_apps, R.drawable.ic_apps),
+    ARCHIVES(R.string.kind_archives, R.drawable.ic_archive),
     PAGES(R.string.kind_pages, R.drawable.ic_site),
     OTHER(R.string.kind_other, R.drawable.ic_file);
 
@@ -28,12 +30,17 @@ enum class DownloadKind(@get:StringRes val label: Int, @get:DrawableRes val icon
                 type.startsWith("video/") -> VIDEO
                 type.startsWith("audio/") || type == "application/ogg" -> AUDIO
                 type.startsWith("image/") -> IMAGES
+                type == "application/vnd.android.package-archive" -> APPS
+                type in ARCHIVE_TYPES -> ARCHIVES
                 type.startsWith("text/") || DOCUMENT_TYPES.any(type::startsWith) -> DOCUMENTS
                 else -> BY_EXTENSION[name.substringAfterLast('.', "").lowercase()] ?: OTHER
             }
         }
 
         private val PAGE_TYPES = setOf("text/html", "application/xhtml+xml", "multipart/related", "message/rfc822", "application/x-mimearchive")
+        private val ARCHIVE_TYPES = setOf(
+            "application/zip", "application/x-7z-compressed", "application/x-tar", "application/gzip", "application/vnd.rar", "application/x-rar-compressed",
+        )
         private val DOCUMENT_TYPES = listOf(
             "application/pdf", "application/msword", "application/vnd.ms-", "application/vnd.openxmlformats-officedocument",
             "application/vnd.oasis.opendocument", "application/epub", "application/rtf", "application/json", "application/xml",
@@ -41,6 +48,7 @@ enum class DownloadKind(@get:StringRes val label: Int, @get:DrawableRes val icon
         private val BY_EXTENSION = mapOf(
             VIDEO to "mp4 mkv webm mov avi m4v 3gp", AUDIO to "mp3 m4a ogg opus wav flac aac", IMAGES to "jpg jpeg png gif webp svg avif heic bmp",
             DOCUMENTS to "pdf doc docx xls xlsx ppt pptx odt ods odp epub txt csv rtf md", PAGES to "html htm mhtml mht xhtml",
+            APPS to "apk apks xapk aab", ARCHIVES to "zip rar 7z tar gz tgz xz bz2 zst",
         ).flatMap { (kind, endings) -> endings.split(' ').map { it to kind } }.toMap()
     }
 }

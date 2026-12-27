@@ -8,7 +8,8 @@ interface TouchHost {
     /** The page scrolls by so much, up if negative, and the bars go with it. */
     fun onScroll(distance: Float)
 
-    fun onScrollEnd()
+    /** The finger let go at this speed, in pixels per second, and up if negative. */
+    fun onScrollEnd(speed: Float)
 
     fun areBarsShown(): Boolean
 
@@ -40,6 +41,12 @@ class PageTouches(private val slop: Float, private val edge: Float, private val 
     private var lastY = 0f
     private var width = 0f
 
+    /** Where the finger was a moment ago, to tell how fast it goes. */
+    private var markY = 0f
+    private var markTime = 0L
+    private var lastTime = 0L
+    private var speed = 0f
+
     /** What the page said about this touch. It answers a little later. */
     private var isKnown = false
     private var belongsToPage = false
@@ -47,13 +54,17 @@ class PageTouches(private val slop: Float, private val edge: Float, private val 
     private var overscroll = 0
 
     /** Returns a number for [learn]. */
-    fun begin(x: Float, y: Float, width: Float): Int {
+    fun begin(x: Float, y: Float, width: Float, time: Long): Int {
         end(released = false)
         kind = Kind.UNKNOWN
         isKnown = false
         startX = x
         startY = y
         lastY = y
+        markY = y
+        markTime = time
+        lastTime = time
+        speed = 0f
         this.width = width
         return ++touch
     }
@@ -66,7 +77,13 @@ class PageTouches(private val slop: Float, private val edge: Float, private val 
         this.overscroll = overscroll
     }
 
-    fun move(x: Float, y: Float) {
+    fun move(x: Float, y: Float, time: Long) {
+        if (time - markTime >= MOMENT) {
+            speed = (y - markY) * 1000 / (time - markTime)
+            markY = y
+            markTime = time
+        }
+        lastTime = time
         if (kind == Kind.UNKNOWN && isKnown) kind = kindOf(x - startX, y - startY)
         when (kind) {
             // Nor is it made up for later, or the bars would jump.
@@ -104,15 +121,23 @@ class PageTouches(private val slop: Float, private val edge: Float, private val 
     }
 
     /** Not [released] if Android took the touch away, or if a second finger came. */
-    fun end(released: Boolean) {
+    fun end(released: Boolean, time: Long = lastTime) {
         val ended = kind
         kind = Kind.NOTHING
         when (ended) {
-            Kind.SCROLL -> host.onScrollEnd()
+            Kind.SCROLL -> host.onScrollEnd(if (released && time - lastTime < REST) speed else 0f)
             Kind.PULL -> host.onPullEnd(released)
             Kind.TURN_BACK -> host.onTurnEnd(true, released)
             Kind.TURN_FORWARD -> host.onTurnEnd(false, released)
             Kind.UNKNOWN, Kind.NOTHING -> Unit
         }
+    }
+
+    private companion object {
+        /** In milliseconds. Between two reports of a finger there is too little to measure. */
+        const val MOMENT = 30
+
+        /** A finger that lies still for so long does not throw the page. */
+        const val REST = 60
     }
 }

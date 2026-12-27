@@ -27,7 +27,9 @@ class DownloadKindsTest {
             Triple("report", "application/pdf; charset=binary", DownloadKind.DOCUMENTS),
             Triple("page.html", "text/html; charset=utf-8", DownloadKind.PAGES),
             Triple("notes.txt", "text/plain", DownloadKind.DOCUMENTS),
-            Triple("app.apk", "application/vnd.android.package-archive", DownloadKind.OTHER),
+            Triple("app.apk", "application/vnd.android.package-archive", DownloadKind.APPS),
+            Triple("photos.zip", "application/octet-stream", DownloadKind.ARCHIVES),
+            Triple("backup", "application/zip", DownloadKind.ARCHIVES),
             Triple("no ending", null, DownloadKind.OTHER),
         )
         for ((name, mime, kind) in kinds) assertEquals("$name as $mime", kind, DownloadKind.of(name, mime))

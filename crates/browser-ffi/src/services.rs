@@ -14,6 +14,7 @@ use browser_net::{
     SiteRules, tls_config,
 };
 use browser_storage::{PrivateOverlay, SiteBlocking, SiteSettings, Storage, UserContentKind};
+use http::HeaderValue;
 
 use crate::diagnostics::ConsoleLog;
 use crate::saved::SavedPages;
@@ -62,6 +63,7 @@ pub(crate) struct Services {
     pub crashes: CrashReports,
     /// Such as `GeckoView 162.0`.
     pub engine_version: String,
+    pub user_agent: OnceLock<HeaderValue>,
     pub saved: SavedPages,
     /// When the first page showed something.
     pub first_paint: OnceLock<Instant>,
@@ -111,6 +113,7 @@ impl Services {
             console: ConsoleLog::default(),
             crashes: crash_reports(data_dir),
             engine_version,
+            user_agent: OnceLock::new(),
             saved: SavedPages::new(data_dir.join("saved"), storage.clone()),
             first_paint: OnceLock::new(),
             live_tabs: AtomicUsize::new(0),

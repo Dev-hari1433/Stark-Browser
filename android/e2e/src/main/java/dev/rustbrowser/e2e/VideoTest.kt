@@ -210,6 +210,39 @@ class VideoTest : FeatureTest() {
         assertFalse("nothing to see in a window", isSmallWindow())
     }
 
+    /** The player of another site, as most sites have it, and on a page that was left before. */
+    @Test
+    fun aVideoInAFrameBecomesASmallWindow() {
+        site.page(
+            "/theater", "Theater", "#fff",
+            """<h1>Theater</h1><iframe id=stage src='/film' style='width:100%;height:560px;border:0'></iframe>
+               <script>
+                 let fills = false;
+                 setInterval(() => {
+                   const { left, top, width, height } = stage.getBoundingClientRect();
+                   const all = !left && !top && Math.abs(width - innerWidth) < 2 && Math.abs(height - innerHeight) < 2;
+                   if (all != fills) say((fills = all) ? 'the frame fills it' : 'the frame is as before');
+                 }, 300);
+               </script>""",
+        )
+        site.page("/hall", "Hall")
+        open("/theater", "Theater")
+        open("/hall", "Hall")
+        app.back()
+        app.seeInPage("Theater")
+        play()
+        app.device.pressHome()
+        app.waitUntil("it is a small window") { isSmallWindow() }
+        site.waitForWords("the frame fills it")
+        assertItGoesOn("it plays in the small window")
+        SystemClock.sleep(1_500)
+        app.screenshot("picture-in-picture-from-frame")
+        app.shell("am start -n $APP/.MainActivity")
+        app.waitUntil("it is large again") { !isSmallWindow() }
+        site.waitForWords("the frame is as before")
+        app.seeInPage("Theater")
+    }
+
     /** What someone watches there is nobody else's business. */
     @Test
     fun privateVideosHaveNoName() {

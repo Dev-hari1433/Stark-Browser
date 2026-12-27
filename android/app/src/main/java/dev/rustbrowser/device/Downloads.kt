@@ -106,7 +106,7 @@ class Downloads(
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
         try {
             val output = resolver.openOutputStream(uri) ?: throw IOException("No access to $uri")
-            output.use { file.inputStream().use { input -> input.copyTo(it) } }
+            output.use { file.inputStream().use { input -> Folders.copyFast(input, it) } }
             resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         } catch (error: Exception) {
             // Otherwise half a file stays behind, which nobody sees or deletes.
@@ -122,7 +122,7 @@ class Downloads(
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("There is no $directory")
         val target = freeName(directory, download.fileName)
         try {
-            file.copyTo(target)
+            file.copyTo(target, bufferSize = 1 shl 20)
         } catch (error: IOException) {
             target.delete()
             throw error

@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,13 +106,14 @@ fun DownloadsScreen(engine: BrowserEngine, onBack: () -> Unit) {
         })
     }) {
         if (downloads.isEmpty()) {
+            KindChips(downloads, kind) { kind = it }
             EmptyNotice(stringResource(R.string.no_downloads))
             return@FullScreen
         }
         CompositionLocalProvider(LocalFilePictures provides remember(context) { FilePictures(context) }) {
             Storage(downloads)
             SearchField(search, R.string.search_downloads, Modifier.testTag(DOWNLOADS_SEARCH)) { search = it }
-            KindChips(kind) { kind = it }
+            KindChips(downloads, kind) { kind = it }
             if (groups.isEmpty()) EmptyNotice(stringResource(R.string.no_such_downloads))
             LazyColumn(contentPadding = screenEnd()) {
                 for ((day, files) in groups) {
@@ -160,11 +162,23 @@ private fun Storage(downloads: List<DownloadInfo>) {
 }
 
 @Composable
-private fun KindChips(chosen: DownloadKind?, onChoose: (DownloadKind?) -> Unit) = LazyRow(
-    contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    items(listOf(null) + DownloadKind.entries) { kind ->
-        FilterChip(chosen == kind, { onChoose(kind) }, { Text(stringResource(kind?.label ?: R.string.kind_all)) }, shape = CircleShape)
+private fun KindChips(downloads: List<DownloadInfo>, chosen: DownloadKind?, onChoose: (DownloadKind?) -> Unit) {
+    // Progress alone changes nothing here.
+    val names = downloads.map { it.fileName to it.mime }
+    val counts = remember(names) { names.groupingBy { (name, mime) -> DownloadKind.of(name, mime) }.eachCount() }
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(listOf(null) + DownloadKind.entries) { kind ->
+            val count = if (kind == null) downloads.size else counts[kind] ?: 0
+            FilterChip(
+                chosen == kind, { onChoose(kind) }, { Text(stringResource(kind?.label ?: R.string.kind_all)) },
+                leadingIcon = kind?.let { { Icon(painterResource(it.icon), null, Modifier.size(18.dp)) } },
+                // Only to be seen: a screen reader would take it for a part of the name.
+                trailingIcon = if (count == 0) null else {
+                    { Text("$count", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium) }
+                },
+                shape = CircleShape,
+            )
+        }
     }
 }
 

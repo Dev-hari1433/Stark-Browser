@@ -39,6 +39,8 @@ class PageExtension(
     private var nextId = 1
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "page additions") }
+    /** Of its own, so that no request of a page waits until another page is prepared. */
+    private val judges = Executors.newSingleThreadExecutor { Thread(it, "judges") }
     private val waiting = HashMap<Int, (Any?) -> Unit>()
 
     /** Whether to report what pages write to their console. */
@@ -156,7 +158,13 @@ class PageExtension(
                 rules?.let(::send)
                 onReady()
             }
-            "judge" -> answer(judge(message))
+            "judge" -> {
+                val request = request(message)
+                // Scrolling brings new pictures, and each of them asks. The main thread moves the
+                // page meanwhile, so it does not wait for Rust. A port only hands its messages to
+                // Gecko's own queue, which any thread may do.
+                judges.execute { contained { answer(judge(request)) } }
+            }
             "additions" -> {
                 val zoom = pages().find { it.extensionTab == message.getInt("tab") }?.zoom ?: 1f
                 prepare({ additions(message, zoom) }, ::answer)
@@ -191,13 +199,12 @@ class PageExtension(
         core.engineNews(EngineNews.Page(page.tab, event))
     }
 
-    /** What the extension has to return for a request. */
-    private fun judge(message: JSONObject): JSONObject {
+    private fun request(message: JSONObject): PageRequest {
         val url = message.getString("url")
         val kind = message.getString("kind")
         val tab = message.getInt("tab")
         val page = if (kind == "main_frame") page(tab, url) else pages().find { it.extensionTab == tab }
-        val request = PageRequest(
+        return PageRequest(
             tab = page?.tab,
             url = url,
             method = message.getString("method"),
@@ -207,11 +214,13 @@ class PageExtension(
             `private` = message.getBoolean("private"),
             canonical = message.text("canonical"),
         )
-        return when (val verdict = core.judge(listOf(request)).single()) {
-            Verdict.Allow -> JSONObject()
-            Verdict.Block -> JSONObject().put("cancel", true)
-            is Verdict.Redirect -> JSONObject().put("redirectUrl", verdict.url)
-        }
+    }
+
+    /** What the extension has to return for a request. */
+    private fun judge(request: PageRequest): JSONObject = when (val verdict = core.judge(listOf(request)).single()) {
+        Verdict.Allow -> JSONObject()
+        Verdict.Block -> JSONObject().put("cancel", true)
+        is Verdict.Redirect -> JSONObject().put("redirectUrl", verdict.url)
     }
 
     /** Does something that may take longer than a frame, and answers on the main thread. */

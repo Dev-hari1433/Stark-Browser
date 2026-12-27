@@ -35,6 +35,8 @@ abstract class FeatureTest {
     @Before
     fun startApp() {
         app.device.setOrientationNatural()
+        // They lie over the address bar for some seconds, where the next touch may go.
+        app.headsUp(false)
         app.startFresh()
     }
 

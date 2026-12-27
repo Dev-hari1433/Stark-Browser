@@ -5,20 +5,36 @@
 const isTop = window === window.top;
 
 // What the app hears from the page itself. Frames only talk to the background script.
-const port = isTop ? browser.runtime.connectNative("page") : null;
+let port = null;
 
 // The engine drops what is sent before the app listens. The app says when it does.
 let unsent = [];
 
-port?.onMessage.addListener((message) => {
-  if (message.type === "welcome" && unsent) {
-    const messages = unsent;
-    unsent = null;
-    messages.forEach((unsentMessage) => port.postMessage(unsentMessage));
-  }
-  if (message.type === "fill") fill(message.on);
-  if (message.type === "read") port.postMessage({ type: "html", id: message.id, html: read(message.limit) });
-});
+function connect() {
+  const connection = browser.runtime.connectNative("page");
+  port = connection;
+  unsent = [];
+  connection.onMessage.addListener((message) => {
+    if (port !== connection) return;
+    if (message.type === "welcome" && unsent) {
+      const messages = unsent;
+      unsent = null;
+      messages.forEach((unsentMessage) => port.postMessage(unsentMessage));
+    }
+    if (message.type === "fill") fill(message.on);
+    if (message.type === "read") port.postMessage({ type: "html", id: message.id, html: read(message.limit) });
+  });
+}
+
+if (isTop) {
+  connect();
+  // Going back can bring a page as it was left. The app has been listening to another one since.
+  addEventListener("pageshow", ({ persisted }) => {
+    if (!persisted) return;
+    connect();
+    sayHello();
+  });
+}
 
 function tell(message) {
   if (!port) return;
@@ -32,11 +48,20 @@ function read(limit) {
   return html.length <= limit ? html : null;
 }
 
-browser.runtime.sendMessage({ type: "hello" }).then((answer) => {
-  if (!answer) return;
+/** The size of the video that the app knows of. */
+let toldVideo = null;
+
+async function sayHello() {
+  const answer = await browser.runtime.sendMessage({ type: "hello" }).catch(() => null);
+  if (!answer) return null;
   tell({ type: "hello", tab: answer.tab });
-  if (answer.scriptless) whenParsed(showNoscript);
-}, () => {});
+  // With that, the app forgets what it knew of the page before.
+  toldVideo = null;
+  tellVideo();
+  return answer;
+}
+
+sayHello().then((answer) => { if (answer?.scriptless) whenParsed(showNoscript); });
 
 function whenParsed(action) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", action, { once: true });
@@ -82,15 +107,24 @@ function collectAll(root) {
   for (const element of root.querySelectorAll("[id], [class]")) collect(element);
 }
 
+/** What came into the page and was not looked at yet. */
+let added = [];
+
 function send() {
   timer = null;
+  const nodes = added;
+  added = [];
+  nodes.forEach(collectAll);
   if (!classes.length && !ids.length) return;
   browser.runtime.sendMessage({ type: "names", classes, ids }).catch(() => {});
   classes = [];
   ids = [];
 }
 
-const soon = () => { timer ??= setTimeout(send, 100); };
+// Between two pictures: a list of comments brings hundreds of elements at a time, just while
+// someone scrolls.
+const whenIdle = (action, latest) => requestIdleCallback(action, { timeout: latest });
+const soon = () => { timer ??= setTimeout(whenIdle, 100, send, 200); };
 
 function watch() {
   collectAll(document.documentElement);
@@ -99,10 +133,10 @@ function watch() {
     for (const { type, target, addedNodes } of changes) {
       if (type === "attributes") collect(target);
       for (const node of addedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) collectAll(node);
+        if (node.nodeType === Node.ELEMENT_NODE) added.push(node);
       }
     }
-    if (classes.length || ids.length) soon();
+    if (added.length || classes.length || ids.length) soon();
   }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "id"] });
 }
 
@@ -220,15 +254,20 @@ function carryOut() {
 
 function watchProcedures() {
   let waiting = false;
+  let pause = 250;
+  const work = () => {
+    waiting = false;
+    const begin = performance.now();
+    carryOut();
+    observer.takeRecords();
+    // Where the page is long, they take their time. They may have a twentieth of it.
+    pause = Math.min(2000, Math.max(250, (performance.now() - begin) * 20));
+  };
   const observer = new MutationObserver(() => {
     if (waiting) return;
     waiting = true;
     // They look at a lot, so not for every single change.
-    setTimeout(() => {
-      waiting = false;
-      carryOut();
-      observer.takeRecords();
-    }, 250);
+    setTimeout(whenIdle, pause, work, 500);
   });
   carryOut();
   observer.observe(document, { childList: true, subtree: true });
@@ -304,24 +343,41 @@ browser.runtime.onMessage.addListener((message) => {
 
 // --- The small window for videos ---
 
-/** The video that someone watches in the page, not in full screen. */
+/** The video that someone watches in the page itself. */
 let watched = null;
+/** The same in a frame, where most sites have the player of another one, with the way to it. */
+let framed = null;
 let filling = false;
 /** What is marked while the video fills the page. */
 let marked = [];
 
 const isWatched = (video) => !video.paused && !video.muted && video.volume > 0 && video.readyState > 0 && video.videoWidth > 0
   // Not a small one at the side.
-  && video.getBoundingClientRect().width >= innerWidth / 2;
+  && video.getBoundingClientRect().width >= Math.max(innerWidth / 2, 150);
 
 /** Tells the app the size of the video, before it is left: then it is too late to ask. */
+function tellVideo() {
+  const { width, height } = (watched?.video.paused ? framed : null) ?? watched ?? framed ?? { width: 0, height: 0 };
+  const size = `${width} ${height}`;
+  if (size === (toldVideo ?? "0 0")) return;
+  toldVideo = size;
+  if (isTop) tell({ type: "video", width, height });
+  else browser.runtime.sendMessage({ type: "video", width, height, path: pathToTop() }).catch(() => {});
+}
+
+/** The numbers of this frame and of those around it, without the page itself. */
+function pathToTop() {
+  const path = [];
+  for (let frame = window; frame !== window.top; frame = frame.parent) path.push(browser.runtime.getFrameId(frame));
+  return path;
+}
+
 function lookForVideo() {
   const found = [...document.querySelectorAll("video")].find(isWatched);
-  const before = `${watched?.width} ${watched?.height}`;
   if (found) watched = { video: found, width: found.videoWidth, height: found.videoHeight };
   // One that rests is still the one.
   else if (watched && !(watched.video.isConnected && watched.video.readyState > 0)) watched = null;
-  if (before !== `${watched?.width} ${watched?.height}`) tell({ type: "video", width: watched?.width ?? 0, height: watched?.height ?? 0 });
+  tellVideo();
   // Another one follows in the small window.
   if (filling && found && marked[0] !== found) mark(found);
 }
@@ -338,15 +394,51 @@ function mark(video) {
 
 /** Lets the video cover the page, because the window is too small for anything else. */
 async function fill(on) {
+  if (framed && (!on || !watched || watched.video.paused)) {
+    browser.runtime.sendMessage({ type: "fillFrames", on, path: framed.path }).catch(() => {});
+    return cover(on, () => frameOf(framed?.path.at(-1)));
+  }
+  return cover(on, () => watched?.video);
+}
+
+async function cover(on, find) {
   filling = on;
   if (!on) return mark(null);
   await browser.runtime.sendMessage({ type: "fill" }).catch(() => {});
-  if (filling && watched) mark(watched.video);
+  if (filling) mark(find() ?? null);
 }
 
-if (isTop) {
+const frameOf = (id) => [...document.querySelectorAll("iframe, frame")].find((it) => browser.runtime.getFrameId(it) === id);
+
+browser.runtime.onMessage.addListener((message) => {
+  if (message.type === "frameVideo" && isTop) {
+    const { width, height, path } = message;
+    if (width) framed = { width, height, path };
+    // Another one may have begun since.
+    else if (framed?.path[0] === path[0]) framed = null;
+    tellVideo();
+  }
+  if (message.type === "fillFrames" && !isTop) {
+    // Every frame on the way has to be covered by the next one, and the last by its video.
+    const place = message.path.indexOf(browser.runtime.getFrameId(window));
+    if (place >= 0) cover(message.on, () => place ? frameOf(message.path[place - 1]) : watched?.video);
+  }
+});
+
+{
   let soonLook = null;
   const look = () => { soonLook ??= setTimeout(() => { soonLook = null; lookForVideo(); }, 100); };
+  // What makes a video one that is watched may change without a word, such as its size.
+  let slowLook = null;
+  document.addEventListener("timeupdate", () => {
+    if (!watched) slowLook ??= setTimeout(() => { slowLook = null; lookForVideo(); }, 1000);
+  }, true);
+  if (!isTop) {
+    addEventListener("pagehide", () => {
+      watched = null;
+      tellVideo();
+    });
+  }
   // Events of media do not rise to the document, but can be caught on their way down.
   for (const name of ["playing", "pause", "volumechange", "resize", "emptied"]) document.addEventListener(name, look, true);
 }

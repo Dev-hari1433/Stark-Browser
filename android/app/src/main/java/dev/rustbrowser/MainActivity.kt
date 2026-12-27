@@ -1,15 +1,18 @@
 package dev.rustbrowser
 
+import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.app.ActivityCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -34,6 +37,19 @@ class MainActivity : ComponentActivity() {
         get() = (application as BrowserApplication).engine
     private val videoWindow by lazy { VideoWindow(this) { engine.control(MediaCommand.Fill(it)) } }
 
+    /** When the app last opened something over itself. */
+    private var asked = -OWN_START
+
+    /** Hears of questions for permissions, which no method of an activity is called for. */
+    private val permissions = object : ActivityCompat.PermissionCompatDelegate {
+        override fun requestPermissions(activity: Activity, permissions: Array<String>, requestCode: Int): Boolean {
+            asked = SystemClock.uptimeMillis()
+            return false
+        }
+
+        override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) = false
+    }
+
     /** What a notification leads to, until it is shown. */
     private val wanted = MutableStateFlow<Screen?>(null)
 
@@ -43,6 +59,8 @@ class MainActivity : ComponentActivity() {
         // The first thing to see is already in the user's colors.
         start.setKeepOnScreenCondition { engine.settings.value == null && engine.failure.value == null }
         enableEdgeToEdge()
+        ActivityCompat.setPermissionCompatDelegate(permissions)
+        beFluent()
         (application as BrowserApplication).media
         lifecycleScope.launch {
             combine(engine.settings, engine.fullScreen, engine.playback) { settings, fullScreen, playback ->
@@ -69,6 +87,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Many phones show an app only 60 pictures a second if it does not ask for what the screen can do. */
+    private fun beFluent() {
+        @Suppress("DEPRECATION") // Its replacement starts with Android 11.
+        val screen = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else windowManager.defaultDisplay) ?: return
+        val now = screen.mode
+        val fastest = screen.supportedModes
+            .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+            .maxOfOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredRefreshRate = fastest }
+    }
+
+    override fun onDestroy() {
+        if (ActivityCompat.getPermissionCompatDelegate() === permissions) ActivityCompat.setPermissionCompatDelegate(null)
+        super.onDestroy()
+    }
+
     /** Android draws the next start screen before the app can say anything. */
     private fun rememberForStart(theme: Theme) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -84,7 +118,15 @@ class MainActivity : ComponentActivity() {
     /** The home button, but not when another app comes up by itself. */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        videoWindow.onLeaving()
+        // Android says the same when the app itself asks for a file or a permission.
+        if (SystemClock.uptimeMillis() - asked > OWN_START) videoWindow.onLeaving()
+    }
+
+    @Deprecated("Called by everything that starts another activity")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        asked = SystemClock.uptimeMillis()
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -142,5 +184,6 @@ class MainActivity : ComponentActivity() {
     private companion object {
         val ADDRESS = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
         const val MAX_SEARCH = 500
+        const val OWN_START = 1_000L
     }
 }

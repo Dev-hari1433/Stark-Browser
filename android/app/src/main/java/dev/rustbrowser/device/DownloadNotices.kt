@@ -57,6 +57,8 @@ class DownloadNotices(private val context: Context) {
             }
             DownloadState.PAUSED -> builder
                 .setContentText(context.getString(R.string.download_rests))
+                // Whoever has just paused it knows.
+                .setSilent(true)
                 .setProgress(100, download.percent ?: 0, false)
                 .addAction(R.drawable.ic_play, context.getString(R.string.resume), command(context, download.id, Command.CONTINUE))
                 .addAction(R.drawable.ic_remove, context.getString(R.string.cancel), command(context, download.id, Command.CANCEL))

@@ -52,6 +52,9 @@ pub struct BrowserOptions {
     pub millis_since_launch: u32,
     /// Such as `GeckoView 162.0`.
     pub engine_version: String,
+    /// How the engine introduces itself to servers. Some give files only to the browser that
+    /// asked for the page.
+    pub user_agent: String,
 }
 
 /// Mirrors an enum of another crate, which UniFFI cannot export.

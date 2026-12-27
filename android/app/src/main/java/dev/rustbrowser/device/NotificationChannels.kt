@@ -11,27 +11,42 @@ import dev.rustbrowser.ui.ChannelState
 
 /** The kinds of notifications, which Android's settings list by name. */
 object NotificationChannels {
-    /** How far downloads are. */
-    const val DOWNLOADS = "downloads"
+    /**
+     * How far downloads are. Android never lets an app raise the importance of a channel that is
+     * there, so the ones that come down from the top of the screen have names of their own.
+     */
+    const val DOWNLOADS = "downloads-on-top"
 
     /** That one is there. */
-    const val DOWNLOADED = "downloaded"
+    const val DOWNLOADED = "downloaded-on-top"
     const val MEDIA = "media"
     const val SITES = "sites"
+
+    /** What the two above were called while they stayed in the drawer. */
+    private val before = mapOf(DOWNLOADS to "downloads", DOWNLOADED to "downloaded")
 
     /** Android ignores what it knows already, and keeps what the user chose. */
     fun create(context: Context): NotificationManager {
         val manager = context.getSystemService(NotificationManager::class.java)
+        fun onTop(id: String, name: Int): NotificationChannel {
+            // Whoever has turned it off does not want it back.
+            val isOff = manager.getNotificationChannel(before.getValue(id))?.importance == NotificationManager.IMPORTANCE_NONE
+            val importance = if (isOff) NotificationManager.IMPORTANCE_NONE else NotificationManager.IMPORTANCE_HIGH
+            return NotificationChannel(id, context.getString(name), importance).apply {
+                setSound(null, null)
+                enableVibration(false)
+            }
+        }
         manager.createNotificationChannels(
             listOf(
-                NotificationChannel(DOWNLOADS, context.getString(R.string.downloads), NotificationManager.IMPORTANCE_LOW),
-                NotificationChannel(DOWNLOADED, context.getString(R.string.downloaded_channel), NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { setSound(null, null) },
+                onTop(DOWNLOADS, R.string.downloads),
+                onTop(DOWNLOADED, R.string.downloaded_channel),
                 NotificationChannel(MEDIA, context.getString(R.string.media_channel), NotificationManager.IMPORTANCE_LOW)
                     .apply { setShowBadge(false) },
                 NotificationChannel(SITES, context.getString(R.string.site_notifications), NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )
+        before.values.forEach(manager::deleteNotificationChannel)
         return manager
     }
 

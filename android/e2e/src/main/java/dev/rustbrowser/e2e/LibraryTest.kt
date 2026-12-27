@@ -94,7 +94,15 @@ class LibraryTest : FeatureTest() {
             app.shell("dumpsys notification --noredact").let { "Download complete" in it && "e2e-tides.bin" in it }
         }
 
+        app.headsUp(true)
         app.tapInPage("Get waves")
+        // Which part of the system draws it differs, so this is for the pictures and the log.
+        val dropped = app.find(By.textContains("e2e-waves.bin").pkg("com.android.systemui"), 5_000) != null
+        Log.i("E2E", "RESULT notification at the top: $dropped")
+        app.screenshot("download-at-the-top")
+        app.headsUp(false)
+        val channels = app.shell("dumpsys notification --noredact").lineSequence().filter { "NotificationChannel{" in it && "-on-top" in it }.toList()
+        assertTrue("Android may show it at the top: $channels", channels.any { "downloads-on-top" in it && "mImportance=4" in it })
         app.waitUntil("Android shows how far it is") {
             app.shell("dumpsys notification --noredact").let { "e2e-waves.bin" in it && " of 3" in it }
         }
@@ -120,6 +128,32 @@ class LibraryTest : FeatureTest() {
         val ranges = site.requests.filter { it.path == "/waves.bin" }.map { it.headers["range"] }
         Log.i("E2E", "RESULT download ranges: $ranges")
         assertTrue("it went on where it stopped: $ranges", ranges.any { it != null && it != "bytes=0-" })
+    }
+
+    @Test
+    fun largeDownloadsComeInPieces() {
+        val content = ByteArray(12_000_000) { (it * 17 + it / 900).toByte() }
+        // For each connection, as many servers do it.
+        site.on("/ocean.bin") {
+            Answer(
+                content, "application/octet-stream", bytesPerSecond = 1_000_000,
+                headers = listOf("Content-Disposition: attachment; filename=\"e2e-ocean.bin\"", "ETag: \"ocean\""),
+            )
+        }
+        site.page("/deep", "Deep", "#fff", "<h1>Deep</h1><a class=big href='/ocean.bin'>Get ocean</a>")
+        app.shell("rm -f /sdcard/Download/e2e-ocean.bin")
+        open("/deep", "Deep")
+        val begin = SystemClock.uptimeMillis()
+        app.tapInPage("Get ocean")
+        app.allowInAndroid()
+        app.waitUntil("the whole file is there", 120_000) { sha256Of("e2e-ocean.bin") == sha256(content) }
+        val asked = site.requests.filter { it.path == "/ocean.bin" }
+        Log.i("E2E", "RESULT 12 MB in pieces: ${SystemClock.uptimeMillis() - begin} ms, ${asked.map { it.headers["range"] }}")
+        assertTrue("several connections: ${asked.map { it.headers }}", asked.count { it.headers["if-range"] == "\"ocean\"" } >= 3)
+        val names = asked.map { it.headers["user-agent"].orEmpty() }.distinct()
+        Log.i("E2E", "RESULT names given to the server: $names")
+        assertTrue("all of them say which browser it is: $names", names.all { "Firefox/" in it })
+        app.shell("rm -f /sdcard/Download/e2e-ocean.bin")
     }
 
     /** Android ends apps that nobody looks at, but the notification stays. */
@@ -200,7 +234,8 @@ class LibraryTest : FeatureTest() {
         app.tap("Images")
         app.seeNoMore(By.text("e2e-tide table.txt"))
         app.see("e2e-beach.png")
-        app.tap("Audio")
+        app.screenshot("downloads-images")
+        app.tap("Videos")
         app.see("No downloads like that")
         app.tap("All")
         app.fill("tide")

@@ -30,6 +30,9 @@ class DownloadService : Service() {
     private var latestStart = 0
     private val meter = SpeedMeter()
 
+    /** The downloads that this has been shown for. */
+    private var announced = emptySet<ULong>()
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -89,6 +92,8 @@ class DownloadService : Service() {
 
     private fun notification(active: List<DownloadInfo>): Notification {
         val single = active.singleOrNull()
+        val isNews = active.any { it.id !in announced }
+        announced = active.map { it.id }.toSet()
         val total = active.sumOf { it.total?.toLong() ?: 0 }
         val known = active.isNotEmpty() && active.all { it.total != null } && total > 0
         val percent = if (known) (active.sumOf { it.received.toLong() } * 100 / total).toInt() else 0
@@ -104,7 +109,8 @@ class DownloadService : Service() {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .apply { if (single != null) describe(single) else list(active) }
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
+            // It comes down from the top once for every download, and not with every step of it.
+            .setOnlyAlertOnce(!isNews)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             // File names say what someone reads; the lock screen shows only the app's name.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

@@ -23,7 +23,7 @@ class PageView(context: Context) : GeckoView(context) {
         // On the screen, because the view itself moves with the bars.
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val touch = touches.begin(event.rawX, event.rawY, resources.displayMetrics.widthPixels.toFloat())
+                val touch = touches.begin(event.rawX, event.rawY, resources.displayMetrics.widthPixels.toFloat(), event.eventTime)
                 onTouchEventForDetailResult(event).accept(
                     { page ->
                         if (page != null) {
@@ -35,8 +35,8 @@ class PageView(context: Context) : GeckoView(context) {
                 )
                 return true
             }
-            MotionEvent.ACTION_MOVE -> touches.move(event.rawX, event.rawY)
-            MotionEvent.ACTION_UP -> touches.end(released = true)
+            MotionEvent.ACTION_MOVE -> touches.move(event.rawX, event.rawY, event.eventTime)
+            MotionEvent.ACTION_UP -> touches.end(released = true, event.eventTime)
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> touches.end(released = false)
         }
         return super.onTouchEvent(event)

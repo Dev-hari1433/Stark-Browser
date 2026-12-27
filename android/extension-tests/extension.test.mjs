@@ -260,7 +260,7 @@ async function iconOf(links) {
   }));
   const element = { id: "", classList: [], querySelectorAll: () => [] };
   vm.runInNewContext(source("content.js"), {
-    window, URL, setTimeout, console,
+    window, URL, setTimeout, requestIdleCallback: (action) => setTimeout(action, 0), performance, console, addEventListener() {},
     location: { href: "https://news.example/today" },
     MutationObserver: class { observe() {} },
     document: { addEventListener() {}, readyState: "complete", documentElement: element, querySelectorAll: (what) => what === "p" ? [] : elements },
@@ -295,7 +295,7 @@ async function findsArticle(lengths, pathname = "/story", closest = null) {
   const element = { id: "", classList: [], querySelectorAll: () => [] };
   let hear;
   vm.runInNewContext(source("content.js"), {
-    window, URL, setTimeout, console,
+    window, URL, setTimeout, requestIdleCallback: (action) => setTimeout(action, 0), performance, console, addEventListener() {},
     location: { href: `https://news.example${pathname}`, pathname },
     MutationObserver: class { observe() {} },
     document: { addEventListener() {}, readyState: "complete", documentElement: element, querySelectorAll: (what) => what === "p" ? paragraphs : [] },
@@ -321,7 +321,7 @@ test("the reader mode is offered for articles only", async () => {
 });
 
 test("skipping moves the video that fills the screen, and stays inside of it", async () => {
-  let listener;
+  const listeners = [];
   const video = (at, duration, paused) => ({ readyState: 4, currentTime: at, duration, paused });
   const [clip, film, live] = [video(5, 30, false), video(55, 60, true), video(500, Infinity, false)];
   const element = { id: "", classList: [], querySelectorAll: () => [] };
@@ -332,10 +332,10 @@ test("skipping moves the video that fills the screen, and stays inside of it", a
   const window = {};
   window.top = {};
   vm.runInNewContext(source("content.js"), {
-    window, URL, setTimeout, console, document, location: { href: "https://news.example/" }, MutationObserver: class { observe() {} },
-    browser: { runtime: { onMessage: { addListener(added) { listener = added; } }, sendMessage: async () => {} } },
+    window, URL, setTimeout, requestIdleCallback: (action) => setTimeout(action, 0), performance, console, addEventListener() {}, document, location: { href: "https://news.example/" }, MutationObserver: class { observe() {} },
+    browser: { runtime: { onMessage: { addListener(added) { listeners.push(added); } }, sendMessage: async () => {} } },
   });
-  const skip = (seconds) => listener({ type: "skip", seconds });
+  const skip = (seconds) => listeners.forEach((listener) => listener({ type: "skip", seconds }));
   skip(10);
   assert.deepEqual([clip.currentTime, film.currentTime], [15, 55]);
   document.fullscreenElement = { contains: (it) => it === film };
@@ -351,10 +351,15 @@ test("skipping moves the video that fills the screen, and stays inside of it", a
   skip(10);
 });
 
-/** A page with these videos, and what its script does and tells. */
-async function filmPage(videos) {
-  const [sent, asked, listeners] = [[], [], {}];
+/**
+ * A page with these videos, or a frame of one, and what its script does and tells. The way from
+ * a frame to the page is given by the numbers of the frames.
+ */
+async function filmPage(videos, { path = [], frames = [] } = {}) {
+  const [sent, asked, listeners, around] = [[], [], {}, {}];
   let hear;
+  let hearOthers;
+  let connections = 0;
   const element = (more = {}) => {
     const marks = new Set();
     return { id: "", classList: [], querySelectorAll: () => [], marks, toggleAttribute(name, on) { if (on) marks.add(name); else marks.delete(name); }, ...more };
@@ -365,25 +370,40 @@ async function filmPage(videos) {
     parentElement: body, isConnected: true, readyState: 4, paused: false, muted: false, volume: 1, videoWidth: 640, videoHeight: 360,
     getBoundingClientRect: () => ({ width: 360 }), ...more,
   }));
-  const window = {};
-  window.top = window;
+  const iframes = frames.map((frame) => element({ parentElement: body, frame }));
+  const top = { frame: 0 };
+  const window = path.reduceRight((parent, frame) => ({ frame, parent, top }), top);
+  top.top = top;
   vm.runInNewContext(source("content.js"), {
-    window, URL, setTimeout, clearTimeout, console, innerWidth: 360, addEventListener() {},
+    window, URL, setTimeout, requestIdleCallback: (action) => setTimeout(action, 0), performance, clearTimeout, console, innerWidth: 360,
+    addEventListener(name, listener) { around[name] = listener; },
     location: { href: "https://news.example/" }, MutationObserver: class { observe() {} },
     document: {
       readyState: "loading", documentElement: root, fullscreenElement: null,
-      addEventListener(name, listener) { listeners[name] = listener; }, querySelectorAll: () => films,
+      addEventListener(name, listener) { listeners[name] = listener; },
+      querySelectorAll: (what) => what.includes("iframe") ? iframes : films,
     },
     browser: { runtime: {
-      onMessage: { addListener() {} },
-      connectNative: () => ({ onMessage: { addListener(listener) { hear = listener; } }, postMessage: (message) => sent.push(plain(message)) }),
-      sendMessage: async (message) => { asked.push(message.type); },
+      onMessage: { addListener(listener) { hearOthers = listener; } },
+      getFrameId: (it) => it.frame,
+      connectNative: () => {
+        connections++;
+        return { onMessage: { addListener(listener) { hear = listener; } }, postMessage: (message) => sent.push(plain(message)) };
+      },
+      sendMessage: async (message) => { asked.push(plain(message)); return message.type === "hello" ? { tab: 1 } : null; },
     } },
   });
-  hear({ type: "welcome" });
+  hear?.({ type: "welcome" });
+  await later(5);
   const happens = async (name) => { listeners[name](); await later(120); };
   const fill = async (on) => { hear({ type: "fill", on }); await later(5); };
-  return { films, body, root, asked, happens, fill, told: () => sent.filter(({ type }) => type === "video").map(({ width, height }) => [width, height]) };
+  const others = async (message) => { hearOthers(message); await later(5); };
+  const comesBack = async () => { around.pageshow({ persisted: true }); hear({ type: "welcome" }); await later(5); };
+  const sizes = (messages) => messages.filter(({ type }) => type === "video").map(({ width, height }) => [width, height]);
+  return {
+    films, iframes, body, root, asked, happens, fill, others, comesBack, sent,
+    leaves: () => around.pagehide(), connections: () => connections, told: () => sizes(sent), toldOthers: () => sizes(asked),
+  };
 }
 
 test("the app hears of a video that someone watches, and not of silent or small ones", async () => {
@@ -406,10 +426,71 @@ test("the video fills the page for the small window, and nothing of that stays",
   const { films: [film], body, root, asked, happens, fill } = await filmPage([{}]);
   await happens("playing");
   await fill(true);
-  assert.ok(asked.includes("fill"), "the style comes from the background script");
+  assert.ok(asked.some(({ type }) => type === "fill"), "the style comes from the background script");
   assert.deepEqual([film, body, root].map(({ marks }) => [...marks].join()), ["data-fills-window", "data-around-video", "data-around-video"]);
   await fill(false);
   assert.deepEqual([film, body, root].map(({ marks }) => marks.size), [0, 0, 0]);
+});
+
+test("a video in a frame is told to the page, with the way to it", async () => {
+  const frame = await filmPage([{}], { path: [7, 3] });
+  await frame.happens("playing");
+  assert.deepEqual(frame.asked.find(({ type }) => type === "video"), { type: "video", width: 640, height: 360, path: [7, 3] });
+  frame.leaves();
+  assert.deepEqual(frame.toldOthers(), [[640, 360], [0, 0]]);
+
+  const page = await filmPage([], { frames: [2, 3] });
+  await page.others({ type: "frameVideo", width: 640, height: 360, path: [7, 3] });
+  assert.deepEqual(page.told(), [[640, 360]]);
+  await page.others({ type: "frameVideo", width: 0, height: 0, path: [9] });
+  assert.deepEqual(page.told(), [[640, 360]], "a frame without the video has nothing to say about it");
+  await page.others({ type: "frameVideo", width: 0, height: 0, path: [7, 3] });
+  assert.deepEqual(page.told(), [[640, 360], [0, 0]]);
+});
+
+test("every frame on the way to a video fills the one around it", async () => {
+  const page = await filmPage([], { frames: [2, 3] });
+  await page.others({ type: "frameVideo", width: 640, height: 360, path: [7, 3] });
+  await page.fill(true);
+  const order = page.asked.find(({ type }) => type === "fillFrames");
+  assert.deepEqual(order, { type: "fillFrames", on: true, path: [7, 3] });
+  assert.deepEqual(page.iframes.map(({ marks }) => [...marks].join()), ["", "data-fills-window"]);
+
+  const between = await filmPage([], { path: [3], frames: [7] });
+  await between.others(order);
+  assert.equal([...between.iframes[0].marks].join(), "data-fills-window");
+  const inner = await filmPage([{}], { path: [7, 3] });
+  await inner.happens("playing");
+  await inner.others(order);
+  assert.equal([...inner.films[0].marks].join(), "data-fills-window");
+  const beside = await filmPage([{}], { path: [2] });
+  await beside.happens("playing");
+  await beside.others(order);
+  assert.equal(beside.films[0].marks.size, 0);
+
+  await page.fill(false);
+  assert.equal(page.iframes[1].marks.size, 0);
+  assert.equal(page.asked.at(-1).on, false);
+  await inner.others({ ...order, on: false });
+  assert.equal(inner.films[0].marks.size, 0);
+});
+
+test("a page that comes back as it was left talks to the app again", async () => {
+  const page = await filmPage([{}]);
+  await page.happens("playing");
+  await page.comesBack();
+  assert.equal(page.connections(), 2);
+  assert.deepEqual(page.sent.map(({ type }) => type), ["hello", "video", "hello", "video"], "the app forgot the video at the greeting");
+});
+
+test("a video that becomes large later is noticed as well", async () => {
+  let width = 100;
+  const page = await filmPage([{ getBoundingClientRect: () => ({ width }) }]);
+  await page.happens("playing");
+  width = 360;
+  await page.happens("timeupdate");
+  await later(1000);
+  assert.deepEqual(page.told(), [[640, 360]]);
 });
 
 // --- youtube/ads.js ---

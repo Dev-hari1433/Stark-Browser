@@ -357,6 +357,13 @@ browser.runtime.onMessage.addListener(async (message, sender) => {
     // The page may be gone by now.
     if (css) await browser.tabs.insertCSS(tab, style(css, frameId)).catch(() => {});
   }
+  if (message.type === "video") {
+    const { width, height, path } = message;
+    await browser.tabs.sendMessage(tab, { type: "frameVideo", width, height, path }, { frameId: 0 }).catch(() => {});
+  }
+  if (message.type === "fillFrames") {
+    await browser.tabs.sendMessage(tab, { type: "fillFrames", on: message.on, path: message.path }).catch(() => {});
+  }
   if (message.type === "fill") await browser.tabs.insertCSS(tab, style(FILLING, frameId)).catch(() => {});
   // Nothing may stay of a private page, so it keeps its letter.
   if (message.type === "icon" && !sender.tab.incognito) await sendIcon(hostOf(sender.url), message.icon).catch(() => {});

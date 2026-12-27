@@ -41,11 +41,12 @@ class VideoWindow(
 
     /** Has to know in advance: with gestures, Android 12 and later open the window themselves. */
     fun update(allowed: Boolean, allowedInPage: Boolean, fullScreen: Boolean, playback: Playback?) {
-        val full = playback?.fullScreen?.takeIf { fullScreen }
+        // Players that are only a frame of the page do not always say the size of what fills the screen.
+        val full = (playback?.fullScreen ?: playback?.inPage)?.takeIf { fullScreen }
         // A game or a picture in full screen is not what plays.
         val inPage = playback?.inPage?.takeIf { !fullScreen }
         plan = when {
-            full != null -> Plan(full, playback.playing, allowed, inPage = false, plan?.takeIf { !it.inPage }?.area)
+            full != null -> Plan(full, playback?.playing == true, allowed, inPage = false, plan?.takeIf { !it.inPage }?.area)
             inPage != null -> Plan(inPage, playback.playing, allowedInPage, inPage = true, area = null)
             else -> null
         }
@@ -75,9 +76,12 @@ class VideoWindow(
         attempt { activity.setPictureInPictureParams(params(now)) }
     }
 
-    /** The user presses the home button. */
+    /**
+     * The user goes to the home screen or to another app. Since Android 12 the window opens by
+     * itself, and then this is not called or [open] refuses. But not every phone does that.
+     */
     fun onLeaving() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) open()
+        open()
     }
 
     /** Also for the Back button, which Android does not count as leaving. Returns whether it opens. */

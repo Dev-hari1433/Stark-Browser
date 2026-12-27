@@ -19,6 +19,9 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
   against boxes over pages, and against bars that ask you to open an app.
 - Android asks once whether videos and downloads may show their controls in the notification bar.
 - Notifications for downloads: how far they are, with Pause and Cancel, and when they are done.
+  They come down at the top of the screen when a download starts and ends.
+- Large files are downloaded over four connections at once, where the server allows it.
+- Downloads can also be narrowed to apps and archives, and every kind says how many there are.
 
 ### Changed
 - Ads cannot open windows or ask to open another app any more, not even after a tap. A site whose
@@ -26,6 +29,9 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 - Reader mode is only offered at the bottom of a page if you switch that on. It is in the menu.
 
 ### Fixed
+- The small video window also opens for players that a site takes from another one, after going
+  back to a page, and on phones that do not open it by themselves.
+- Scrolling stays smooth while comments load, and the bars no longer turn back while a page flies on.
 - Letters typed fast on a real keyboard keep their order in pages.
 - Hidden bars leave no strip at the lower edge, and the keyboard no longer covers fields in sheets.
 - The black theme is black in private tabs as well.

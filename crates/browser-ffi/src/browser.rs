@@ -8,6 +8,7 @@ use browser_core::{DownloadId, LaunchGuard, MemoryPressure, TabId, TabIdAllocato
 use browser_engine::EngineEvent;
 use browser_net::{BlockReason, Decision, ResourceKind, certificate, probe};
 use browser_storage::BookmarkEdit;
+use http::HeaderValue;
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc::{self, UnboundedSender};
 
@@ -68,6 +69,9 @@ impl Browser {
         let launch = LaunchGuard::begin(data_dir.join("launch"));
         std::fs::create_dir_all(&data_dir).map_err(BrowserError::start)?;
         let services = Arc::new(Services::open(&data_dir, options.engine_version)?);
+        if let Ok(name) = HeaderValue::from_str(&options.user_agent) {
+            let _ = services.user_agent.set(name);
+        }
 
         let network = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)

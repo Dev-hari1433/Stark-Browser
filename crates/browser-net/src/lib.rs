@@ -17,6 +17,7 @@ pub mod download;
 pub mod filters;
 mod log;
 mod names;
+mod pieces;
 pub mod policy;
 pub mod probe;
 pub mod request;

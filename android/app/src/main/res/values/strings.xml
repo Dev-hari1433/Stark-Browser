@@ -672,10 +672,12 @@
 
     <!-- Downloads -->
     <string name="kind_all">All</string>
-    <string name="kind_video">Video</string>
+    <string name="kind_video">Videos</string>
     <string name="kind_audio">Audio</string>
     <string name="kind_images">Images</string>
     <string name="kind_documents">Documents</string>
+    <string name="kind_apps">Apps</string>
+    <string name="kind_archives">Archives</string>
     <string name="kind_pages">Pages</string>
     <string name="kind_other">Other</string>
     <string name="today">Today</string>

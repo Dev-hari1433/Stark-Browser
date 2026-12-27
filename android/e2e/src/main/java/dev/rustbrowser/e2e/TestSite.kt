@@ -156,18 +156,21 @@ class TestSite : Closeable {
 
     private fun write(output: OutputStream, request: Request, answer: Answer) {
         val size = answer.body.size
-        val from = request.headers["range"]?.let { Regex("bytes=(\\d+)-").find(it) }?.groupValues?.get(1)?.toInt()?.coerceAtMost(size) ?: 0
-        val status = if (from > 0) "206 Partial Content" else answer.status
+        val range = request.headers["range"]?.let { Regex("bytes=(\\d+)-(\\d*)").find(it) }?.groupValues
+        val from = range?.get(1)?.toInt()?.coerceAtMost(size) ?: 0
+        val end = range?.get(2)?.toIntOrNull()?.let { minOf(it + 1, size) } ?: size
+        val isPart = from > 0 || end < size
+        val status = if (isPart) "206 Partial Content" else answer.status
         val headers = listOf(
-            "Content-Type: ${answer.type}", "Content-Length: ${size - from}", "Accept-Ranges: bytes",
+            "Content-Type: ${answer.type}", "Content-Length: ${end - from}", "Accept-Ranges: bytes",
             "Cache-Control: no-store", "Connection: close",
-        ) + answer.headers + if (from > 0) listOf("Content-Range: bytes $from-${size - 1}/$size") else emptyList()
+        ) + answer.headers + if (isPart) listOf("Content-Range: bytes $from-${end - 1}/$size") else emptyList()
         output.write(("HTTP/1.1 $status\r\n" + headers.joinToString("") { "$it\r\n" } + "\r\n").toByteArray())
         if (request.method == "HEAD") return
         var start = from
-        while (start < size) {
+        while (start < end) {
             val speed = answer.speed()
-            val step = if (speed == 0) size - start else minOf(speed / 5, size - start)
+            val step = if (speed == 0) end - start else minOf(speed / 5, end - start)
             output.write(answer.body, start, step)
             start += step
             if (speed == 0) continue

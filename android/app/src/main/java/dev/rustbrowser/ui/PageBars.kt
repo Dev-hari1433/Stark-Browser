@@ -67,7 +67,22 @@ class Bars(private val scope: CoroutineScope) {
         hidden = (hidden - distance / length).coerceIn(0f, 1f)
     }
 
-    fun settle() = moveTo(if (hidden < 0.5f) 0f else 1f)
+    /**
+     * At the end of a scroll. A page that was thrown goes on, and so do the bars: back against its
+     * way, they would make it stumble.
+     */
+    fun settle(thrown: Throw) {
+        if (hidden == 0f || hidden == 1f) return
+        moveTo(
+            when (thrown) {
+                Throw.UP -> 1f
+                Throw.DOWN -> 0f
+                Throw.NONE -> if (hidden < 0.5f) 0f else 1f
+            },
+        )
+    }
+
+    enum class Throw { NONE, UP, DOWN }
 
     fun show() = moveTo(0f)
 
@@ -87,6 +102,8 @@ class PageGestures(
     private val haptic: HapticFeedback,
     /** How far to pull for something to happen, in pixels. */
     private val threshold: Float,
+    /** The page goes on by itself if the finger was faster than this, in pixels per second. */
+    private val throwSpeed: Float,
     val bars: Bars,
 ) : TouchHost {
     var canHide = false
@@ -110,7 +127,13 @@ class PageGestures(
         if (canHide) bars.push(distance)
     }
 
-    override fun onScrollEnd() = bars.settle()
+    override fun onScrollEnd(speed: Float) = bars.settle(
+        when {
+            speed < -throwSpeed -> Bars.Throw.UP
+            speed > throwSpeed -> Bars.Throw.DOWN
+            else -> Bars.Throw.NONE
+        },
+    )
 
     override fun areBarsShown() = bars.hidden == 0f
 
@@ -159,7 +182,7 @@ fun rememberPageGestures(): PageGestures {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     return remember(scope, haptic, density) {
-        PageGestures(scope, haptic, with(density) { PULL_DISTANCE.toPx() }, Bars(scope))
+        PageGestures(scope, haptic, with(density) { PULL_DISTANCE.toPx() }, with(density) { THROW_SPEED.toPx() }, Bars(scope))
     }
 }
 
@@ -206,3 +229,6 @@ private fun Sign(icon: Painter, progress: () -> Float, turning: Boolean, modifie
 
 private const val SETTLE_MS = 180
 private val PULL_DISTANCE = 96.dp
+
+/** Per second. */
+private val THROW_SPEED = 300.dp

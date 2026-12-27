@@ -1252,6 +1252,74 @@ fn answers_that_are_files_are_kept_by_the_engine() {
     fixture.expect_commands(&["DropBody"]);
 }
 
+/// A large file comes faster over several connections, if the server allows that.
+#[test]
+fn large_answers_are_fetched_in_pieces() {
+    use std::io::{Read, Write};
+    const SIZE: usize = 9 * 1024 * 1024;
+    let content: Vec<u8> = (0..SIZE).map(|at| (at * 31 + at / 1000) as u8).collect();
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = server.local_addr().unwrap();
+    let served = content.clone();
+    std::thread::spawn(move || {
+        for stream in server.incoming() {
+            let (mut stream, content) = (stream.unwrap(), served.clone());
+            std::thread::spawn(move || {
+                let mut head = [0; 4096];
+                let length = stream.read(&mut head).unwrap_or(0);
+                let head = String::from_utf8_lossy(&head[..length]).to_lowercase();
+                assert!(head.contains("user-agent: engine/1"), "{head}");
+                let range = head
+                    .split_once("range: bytes=")
+                    .and_then(|(_, rest)| rest.lines().next()?.split_once('-'))
+                    .filter(|_| head.starts_with("get /pieces.bin "))
+                    .map(|(start, last)| {
+                        let last: usize = last.parse().unwrap_or(SIZE - 1);
+                        (start.parse::<usize>().unwrap(), last + 1)
+                    });
+                let (start, end) = range.unwrap_or((0, SIZE));
+                let status = range.map_or_else(
+                    || "200 OK".to_owned(),
+                    |_| format!("206 Partial\r\nContent-Range: bytes {start}-{}/{SIZE}", end - 1),
+                );
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nETag: \"1\"\r\nAccept-Ranges: bytes\r\n\
+                     Content-Length: {}\r\nConnection: close\r\n\r\n",
+                    end - start
+                );
+                let _ = stream.write_all(&content[start..end]);
+            });
+        }
+    });
+    let fixture = Fixture::at_home();
+    fixture.services.user_agent.set(http::HeaderValue::from_static("Engine/1")).unwrap();
+    fixture.open(1, "https://a.test/");
+    let file = |name: &str, body: u64| EngineEvent::DownloadRequested {
+        tab: TabId(1),
+        url: url(&format!("http://{address}/{name}")),
+        file_name: name.into(),
+        mime: None,
+        total: Some(SIZE as u64),
+        tag: Some("\"1\"".into()),
+        body: Some(body),
+    };
+    fixture.engine(file("whole.bin", 7));
+    fixture.expect_commands(&["save 7"]);
+    fixture.engine(file("pieces.bin", 8));
+    fixture.expect_commands(&["DropBody"]);
+    let download = loop {
+        let downloads = fixture.downloads.recv_timeout(TIMEOUT).unwrap();
+        let done =
+            |it: &DownloadInfo| it.file_name == "pieces.bin" && it.state == DownloadState::Finished;
+        if let Some(download) = downloads.into_iter().find(done) {
+            break download;
+        }
+    };
+    assert_eq!(download.received, SIZE as u64);
+    assert!(std::fs::read(&download.path).unwrap() == content);
+}
+
 /// The engine can have the head of an answer only.
 #[test]
 fn files_without_an_answer_are_asked_for_again() {
