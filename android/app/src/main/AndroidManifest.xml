@@ -84,6 +84,14 @@
             android:name=".device.DownloadCommands"
             android:exported="false" />
 
+        <!-- Lives in a process of its own, because that of the browser cannot start. -->
+        <activity
+            android:name=".device.StartTroubleActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density|fontScale"
+            android:exported="false"
+            android:process=":trouble"
+            android:theme="@style/Theme.RustBrowser" />
+
         <!-- Lives in a process of its own, because it ends all the others. -->
         <activity
             android:name=".device.RestartActivity"

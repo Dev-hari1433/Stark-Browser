@@ -1,5 +1,6 @@
 package dev.rustbrowser.e2e
 
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -151,6 +153,25 @@ class FaultsTest : FeatureTest() {
         assertTrue("The page is not back: ${app.visibleTexts()}", waitFor { "Example Domain" in app.pageTexts() })
         assertTrue(app.pid().isNotEmpty())
         assertNotEquals("a new process", pid, app.pid())
+        assertExampleLoads()
+    }
+
+    /** It must never close without a word, whatever is wrong with a phone. */
+    @Test
+    fun aCrashAtTheStartIsExplained() {
+        // Older versions cannot tell the browser's own process from those of pages in time.
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+        app.shell("am force-stop $APP")
+        app.waitUntilEnded()
+        app.shell("am start -n $APP/.MainActivity")
+        assertTrue("There is no process", waitFor { app.pid().isNotEmpty() })
+        SystemClock.sleep(2_000)
+        // As an error that nobody caught, in the first seconds.
+        app.shell("am crash $APP")
+        assertShown("The browser could not start")
+        app.screenshot("start-failed")
+        assertShown(By.textContains("RemoteServiceException"))
+        app.tap("Open the browser")
         assertExampleLoads()
     }
 

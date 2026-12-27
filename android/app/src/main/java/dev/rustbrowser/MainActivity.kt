@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,6 +18,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import dev.rustbrowser.device.DownloadNotices
+import dev.rustbrowser.device.StartTroubleActivity
 import dev.rustbrowser.device.VideoWindow
 import dev.rustbrowser.engine.BrowserEngine
 import dev.rustbrowser.engine.MediaAction
@@ -60,6 +62,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val start = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if ((application as BrowserApplication).hasTrouble) {
+            StartTroubleActivity.show(this)
+            finish()
+            return
+        }
         // The first thing to see is already in the user's colors.
         start.setKeepOnScreenCondition { engine.settings.value == null && engine.failure.value == null }
         enableEdgeToEdge()
@@ -100,7 +107,12 @@ class MainActivity : ComponentActivity() {
         val fastest = screen.supportedModes
             .filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
             .maxOfOrNull { it.refreshRate } ?: return
-        window.attributes = window.attributes.apply { preferredRefreshRate = fastest }
+        try {
+            window.attributes = window.attributes.apply { preferredRefreshRate = fastest }
+        } catch (error: RuntimeException) {
+            // Phone makers change how this works. Pages are fine without it.
+            Log.w("RustBrowser", "The screen stays at its own speed", error)
+        }
     }
 
     override fun onDestroy() {
@@ -151,6 +163,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         engine.send { setVisible(false) }
+        (application as BrowserApplication).start.over()
         super.onStop()
     }
 

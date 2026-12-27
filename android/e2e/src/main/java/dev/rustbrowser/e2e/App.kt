@@ -72,6 +72,10 @@ class App {
                 Log.e(TAG, "CRASHED before this test")
                 find(By.text("Not now"), 1_000)?.click()
             }
+            find(By.text("The browser could not start"), 0)?.let {
+                Log.e(TAG, "CRASHED before this test, at the start: ${visibleTexts()}")
+                find(By.text("Open the browser"), 1_000)?.click()
+            }
             find(address, 1_000) != null
         }
     }

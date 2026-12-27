@@ -71,6 +71,28 @@ adb uninstall "$app"; adb install --abi "$1" "apk/$file"
 icon; opens "8-new"
 faults "a new installation"
 
+# Everything as machine code, as phones have it after a night on the charger.
+adb shell am force-stop "$app"
+adb shell cmd package compile -m speed -f "$app"
+icon; opens "8b-compiled"
+faults "a compiled browser"
+
+# A crash of native code at the start, which nobody can catch. The next start has to explain it.
+adb root > /dev/null 2>&1 && adb wait-for-device
+adb shell am force-stop "$app"; sleep 2
+icon; sleep 3
+adb shell "kill -11 \$(pidof $app)"; sleep 8
+icon; sleep 10
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+texts=$(adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"'); echo "$texts" | cut -c1-900
+grep -q "The browser could not start" <<< "$texts" || { echo "::error::A native crash at the start is not explained"; failed=1; }
+picture "8c-native-crash"
+adb shell cat /sdcard/ui.xml | grep -oE 'text="Open the browser"[^>]*bounds="[^"]+"' | grep -oE '[0-9]+' | tail -n 4 | tr '\n' ' ' > /tmp/button
+read -r left top right bottom < /tmp/button
+adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+opens "8d-after-the-native-crash"
+faults "a native crash"
+
 # What each of these leaves behind has to survive the update, too.
 number=9
 for test in ${LEFTOVERS:-}; do

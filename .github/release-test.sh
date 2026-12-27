@@ -52,6 +52,12 @@ for class in $CLASSES; do
     crashed=1
     failed=1
   fi
+  # Those at the start do not reach Android. One test asks for one, which comes from adb.
+  if grep -A1 'The start has failed' "results/logcat-$class.txt" | grep -vE 'The start has failed|RemoteServiceException|^--$'; then
+    echo "The browser itself could not start during $class"
+    crashed=1
+    failed=1
+  fi
   if ! grep -q '^OK (' "results/$class.txt"; then
     failed=1
     echo "=== Load of the emulator during $class"

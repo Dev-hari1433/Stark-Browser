@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.util.Log
 import dev.rustbrowser.R
 import dev.rustbrowser.ui.ChannelState
 
@@ -46,7 +47,12 @@ object NotificationChannels {
                 NotificationChannel(SITES, context.getString(R.string.site_notifications), NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )
-        before.values.forEach(manager::deleteNotificationChannel)
+        try {
+            before.values.forEach(manager::deleteNotificationChannel)
+        } catch (error: RuntimeException) {
+            // Android refuses while a notification of a service is in one of them.
+            Log.w("RustBrowser", "The old kinds of notifications stay for now", error)
+        }
         return manager
     }
 
