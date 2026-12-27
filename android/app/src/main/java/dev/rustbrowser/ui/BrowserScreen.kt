@@ -9,6 +9,7 @@ import android.os.Build
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
+import android.view.inputmethod.InputMethodManager
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.compose.BackHandler
@@ -67,6 +68,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,6 +83,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -101,6 +104,7 @@ import dev.rustbrowser.ffi.InternalPage
 import dev.rustbrowser.ffi.Settings
 import dev.rustbrowser.ffi.TabInfo
 import dev.rustbrowser.ffi.ToolbarPosition
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -211,6 +215,7 @@ fun BrowserScreen(
     val isFree = overlay == null && screen == null
     BackBeforeKeyboard(activity, enabled = finding && isFree, onBack = ::stopFinding)
     BackBeforeKeyboard(activity, enabled = draft != null && isFree, onBack = ::stopEditing)
+    KeyboardLeavesWithTyping(activity, isTyping = draft != null || finding)
     BackHandler(enabled = fullScreen, onBack = engine::exitFullScreen)
     FullScreen(engine, activity, fullScreen || small, small)
     // The window is only for the video.
@@ -843,6 +848,28 @@ private data class Smaller(val a: WindowInsets, val b: WindowInsets) : WindowIns
 
 /** Where turning the page starts. */
 private val EDGE = 28.dp
+
+/**
+ * The keyboard closes when the focus leaves a text field, but a phone that is still busy opening
+ * it can miss that. It would then stay, with nothing to type into. Android shows it to the page
+ * itself if a field there has the focus.
+ */
+@Composable
+private fun KeyboardLeavesWithTyping(activity: Activity?, isTyping: Boolean) {
+    val view = LocalView.current
+    LaunchedEffect(isTyping) {
+        if (isTyping || activity == null) return@LaunchedEffect
+        val input = activity.getSystemService(InputMethodManager::class.java)
+        repeat(KEYBOARD_CHECKS) {
+            delay(KEYBOARD_CHECK_MS)
+            val isOpen = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (isOpen && !input.isAcceptingText) WindowCompat.getInsetsController(activity.window, view).hide(WindowInsetsCompat.Type.ime())
+        }
+    }
+}
+
+private const val KEYBOARD_CHECKS = 10
+private const val KEYBOARD_CHECK_MS = 300L
 
 /**
  * The keyboard asks for the step back before the app, and closes. With a real keyboard connected,
