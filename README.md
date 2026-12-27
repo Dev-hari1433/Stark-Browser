@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.webp" alt="Orbit Browser for Android" width="100%">
+<img src="docs/images/banner.webp" alt="Stark Browser for Android" width="100%">
 
 <br><br>
 
@@ -70,7 +70,7 @@ Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 
 ## What is new
 
-- **A new name and logo:** Rust Browser is now Orbit Browser. It installs over the old one and keeps your bookmarks and settings.
+- **A new name and logo:** Rust Browser is now Stark Browser. It installs over the old one and keeps your bookmarks and settings.
 - **A button for the small video window**, next to the shield while a video plays. The window also opens by itself when
   you leave the browser.
 - **Five buttons within reach of your thumb:** Home, Bookmarks, Search, Tabs and Menu. The menu can be arranged as you like.
@@ -218,5 +218,5 @@ It stands on the work of others, which keeps its own licences: GeckoView by Mozi
 [filter lists](crates/browser-net/lists/README.md) of EasyList, uBlock Origin and AdGuard (GPL 3.0, or
 CC BY-SA for EasyList).
 
-Orbit Browser is an independent project, called Rust Browser until version 0.7.4. It is not connected with the Rust Foundation, Mozilla, Brave or
-Google. Their names belong to them.
+Stark Browser is an independent project, called Rust Browser until version 0.7.4. It is not connected with the Rust Foundation, Mozilla, Brave,
+Google, Marvel, or any other company with Stark in its name. Their names belong to them.

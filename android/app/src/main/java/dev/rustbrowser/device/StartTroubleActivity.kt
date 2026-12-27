@@ -58,7 +58,7 @@ class StartTroubleActivity : Activity() {
     }
 
     private fun summary() = buildString {
-        appendLine("Orbit Browser ${BuildConfig.VERSION_NAME}, GeckoView ${BuildConfig.GECKOVIEW_VERSION}")
+        appendLine("Stark Browser ${BuildConfig.VERSION_NAME}, GeckoView ${BuildConfig.GECKOVIEW_VERSION}")
         appendLine("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
         appendLine("${Build.DISPLAY}, ${Build.SUPPORTED_ABIS.joinToString()}")
         appendLine()

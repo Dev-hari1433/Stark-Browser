@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "name": "Orbit Browser",
+  "name": "Stark Browser",
   "description": "Connects pages with the browser: blocking, HTTPS, zoom, your scripts and styles.",
   "version": "2.1",
   "browser_specific_settings": {

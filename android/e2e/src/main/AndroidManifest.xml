@@ -7,7 +7,7 @@
         <package android:name="dev.rustbrowser" />
     </queries>
 
-    <application android:label="Orbit Browser tests" />
+    <application android:label="Stark Browser tests" />
 
     <instrumentation
         android:name="androidx.test.runner.AndroidJUnitRunner"
