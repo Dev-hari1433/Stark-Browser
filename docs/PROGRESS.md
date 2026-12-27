@@ -31,7 +31,7 @@ All four milestones and the stage after them are built. The gates are decided on
 91 tests use the finished release APK from outside, on an emulator with Android 14. It is the
 ARM64 file for phones itself, run by translation. Releases and new versions of the engine are
 also tested on Android 16. The results of every run are under
-[Actions](https://github.com/Dev-hari1433/rust-browser/actions/workflows/android.yml).
+[Actions](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml).
 
 ## Not tested
 

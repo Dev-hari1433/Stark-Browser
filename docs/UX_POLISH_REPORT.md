@@ -13,12 +13,12 @@ sound, cannot be proven on GitHub's machines. Two tests passed only when their g
 - New: the name in the app, its reports, the README and the releases; the app icon, also as a themed icon; the pictures for notifications and new tabs.
 - Kept on purpose: the package name `dev.rustbrowser`. With another one, Android would install a second app without the bookmarks and settings.
 
-**Checks** on the minified ARM64 release APK of [run 52140862859](https://github.com/Dev-hari1433/rust-browser/actions/runs/52140862859):
+**Checks** on the minified ARM64 release APK of [run 52140862859](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/52140862859):
 
 - 90 of the 91 Android tests pass on Android 14 in that run. `TabsTest.tabsLiveInGroups` failed because the test held a tab that
-  the list had just drawn anew. Only the test was changed, and it [passes on the same APK](https://github.com/Dev-hari1433/rust-browser/actions/runs/52146568018).
+  the list had just drawn anew. Only the test was changed, and it [passes on the same APK](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/52146568018).
   YouTube with sound met a robot check again and proves nothing.
-- [Installed over 0.7.4](https://github.com/Dev-hari1433/rust-browser/actions/runs/52142662390) on Android 11, 14, 15 and 16, the app opened ten times out of ten on each.
+- [Installed over 0.7.4](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/52142662390) on Android 11, 14, 15 and 16, the app opened ten times out of ten on each.
 - `rust-browser-arm64-v8a.apk`, 106,181,917 bytes, SHA-256
   `4ff28bf05010afd696ddf268b70b093c06f0c14878dcb0fe4e9d947202abdb34`
 
@@ -32,10 +32,10 @@ sound, cannot be proven on GitHub's machines. Two tests passed only when their g
 | Videos stopped when the app was left | YouTube's page is not told any more that the app was left, and cannot pause the video for it. If the phone or its settings refuse the small window, the app says so once | `VideoTest`: a page like YouTube notices nothing in the small window and behind other apps |
 | A button for the small window, as in other browsers | Next to the shield while a video plays | `VideoTest.aButtonOpensTheSmallWindow` |
 
-**Checks** on the minified ARM64 release APK of [run 52120660998](https://github.com/Dev-hari1433/rust-browser/actions/runs/52120660998):
+**Checks** on the minified ARM64 release APK of [run 52120660998](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/52120660998):
 
 - All 91 Android tests pass on Android 14. One of them, YouTube with sound, met a robot check again and proves nothing.
-- [Installed over 0.6.0](https://github.com/Dev-hari1433/rust-browser/actions/runs/52122532440) on Android 11, 14, 15 and 16, the
+- [Installed over 0.6.0](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/52122532440) on Android 11, 14, 15 and 16, the
   app opened ten times out of ten on each: after the update, after a restart of the phone, when Android had ended it, newly installed, compiled, and after three crashes made on purpose.
 - 378 Rust tests, `fmt`, `clippy`, unit tests, lint, and 38 tests of the extension scripts pass.
 - `rust-browser-arm64-v8a.apk`, 106,182,009 bytes, SHA-256
@@ -63,7 +63,7 @@ YouTube and some other sites scrolled unevenly, and downloads were slower than i
 | Notifications at the top | Downloads have new channels of high importance, without sound. They come down once at the start and once at the end | `LibraryTest.downloads`, see below |
 | Kinds of downloads | All, Images, Videos, Documents, Audio, Apps, Archives, Pages and Other, each with its number | `LibraryTest.downloadsAreSortedFoundRenamedAndDeleted` |
 
-**Checks** on the minified ARM64 release APK of [run 52101391717](https://github.com/Dev-hari1433/rust-browser/actions/runs/52101391717), Android 14 emulator:
+**Checks** on the minified ARM64 release APK of [run 52101391717](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/52101391717), Android 14 emulator:
 
 - 378 Rust tests, `fmt`, `clippy`, unit tests, lint, and 35 tests of the extension scripts pass.
 - All 89 Android tests pass. One of them, YouTube with sound, met a robot check again and proves nothing.
@@ -154,7 +154,7 @@ even 0.6.0 drops nearly every frame. The numbers only compare the two versions. 
 
 ## Checks
 
-All on the minified ARM64 release APK, [run 52004230739](https://github.com/Dev-hari1433/rust-browser/actions/runs/52004230739),
+All on the minified ARM64 release APK, [run 52004230739](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/52004230739),
 on an Android 14 emulator:
 
 | Check | Result |

@@ -5,7 +5,7 @@ assume that others mean well.
 
 ## Report a problem
 
-Use the [issue forms](https://github.com/Dev-hari1433/rust-browser/issues/new/choose). When a page does
+Use the [issue forms](https://github.com/Dev-hari1433/Stark-Browser/issues/new/choose). When a page does
 not load, "Copy error report" on the error page has what is needed. It names the host, but never the
 whole address. Security problems go [this way](SECURITY.md).
 

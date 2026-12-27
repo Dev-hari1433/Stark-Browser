@@ -3,7 +3,7 @@
 ## Report a vulnerability
 
 Please do not open a public issue. Use
-[**Report a vulnerability**](https://github.com/Dev-hari1433/rust-browser/security/advisories/new)
+[**Report a vulnerability**](https://github.com/Dev-hari1433/Stark-Browser/security/advisories/new)
 on GitHub, which only the maintainers can read. Tell us what you did, what happened, the version from
 Settings or `about:version`, and your Android version. A small page that shows the problem helps most.
 

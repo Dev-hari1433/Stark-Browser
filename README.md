@@ -8,9 +8,9 @@
 Pages by [GeckoView](https://geckoview.dev), the engine of Firefox. Decisions by a core written in Rust.<br>
 Interface in Kotlin and Jetpack Compose.
 
-[![Android](https://github.com/Dev-hari1433/rust-browser/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/Dev-hari1433/rust-browser/actions/workflows/android.yml)
-[![Release](https://img.shields.io/github/v/release/Dev-hari1433/rust-browser?include_prereleases&color=FF5722&label=release)](https://github.com/Dev-hari1433/rust-browser/releases)
-[![Downloads](https://img.shields.io/github/downloads/Dev-hari1433/rust-browser/total?color=FF8A00)](https://github.com/Dev-hari1433/rust-browser/releases)
+[![Android](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml)
+[![Release](https://img.shields.io/github/v/release/Dev-hari1433/Stark-Browser?include_prereleases&color=FF5722&label=release)](https://github.com/Dev-hari1433/Stark-Browser/releases)
+[![Downloads](https://img.shields.io/github/downloads/Dev-hari1433/Stark-Browser/total?color=FF8A00)](https://github.com/Dev-hari1433/Stark-Browser/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6366F1)](LICENSE)
 
 ![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
@@ -32,7 +32,7 @@ Interface in Kotlin and Jetpack Compose.
 
 ## Download
 
-**[Get the newest APK from Releases](https://github.com/Dev-hari1433/rust-browser/releases)**. It needs
+**[Get the newest APK from Releases](https://github.com/Dev-hari1433/Stark-Browser/releases)**. It needs
 Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 
 1. Download the `.apk` file and open it.
@@ -171,8 +171,8 @@ You need the Android SDK (platform 37.2, NDK 29.0.14206865), Java 17, Rust throu
 [rustup](https://rustup.rs), and `cargo install cargo-ndk`.
 
 ```sh
-git clone https://github.com/Dev-hari1433/rust-browser.git
-cd rust-browser
+git clone https://github.com/Dev-hari1433/Stark-Browser.git
+cd Stark-Browser
 cargo test --workspace                       # the Rust half, on any computer
 
 cd android
@@ -206,7 +206,7 @@ YouTube with sound is one of these, because YouTube asks emulators to prove that
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), or
-[open an issue](https://github.com/Dev-hari1433/rust-browser/issues/new/choose). Please report security
+[open an issue](https://github.com/Dev-hari1433/Stark-Browser/issues/new/choose). Please report security
 problems [in private](SECURITY.md).
 
 ## License
