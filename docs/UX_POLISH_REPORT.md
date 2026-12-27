@@ -6,7 +6,7 @@ the best Android browsers, under our own brand, and nothing that worked may brea
 **In short:** everything on the list is built. In the build of 26 December, of the 87 tests on the finished APK, 86 pass. The last one, YouTube with
 sound, cannot be proven on GitHub's machines. Two tests passed only when their groups were run again, see "Checks".
 
-## Version 0.7.1: what the first test on a phone showed
+## Version 0.7.2: what the first test on a phone showed
 
 27 December 2026. The sections after this one describe the build before it. On the phone, the small video window did not open, comments on
 YouTube and some other sites scrolled unevenly, and downloads were slower than in other browsers.
@@ -19,18 +19,21 @@ YouTube and some other sites scrolled unevenly, and downloads were slower than i
 | Notifications at the top | Downloads have new channels of high importance, without sound. They come down once at the start and once at the end | `LibraryTest.downloads`, see below |
 | Kinds of downloads | All, Images, Videos, Documents, Audio, Apps, Archives, Pages and Other, each with its number | `LibraryTest.downloadsAreSortedFoundRenamedAndDeleted` |
 
-**Checks** on the minified ARM64 release APK of [run 52094990779](https://github.com/Dev-hari1433/rust-browser/actions/runs/52094990779), Android 14 emulator:
+**Checks** on the minified ARM64 release APK of [run 52101391717](https://github.com/Dev-hari1433/rust-browser/actions/runs/52101391717), Android 14 emulator:
 
 - 378 Rust tests, `fmt`, `clippy`, unit tests, lint, and 35 tests of the extension scripts pass.
-- 63 of 89 Android tests have passed so far, none failed, and the last group is still running. One of the 63, YouTube with sound, met a robot check again and proves nothing.
-- `rust-browser-arm64-v8a.apk`, 106,169,672 bytes, SHA-256
-  `372efa5612920a2ddc4cb663574b428561497866323fa9fa3e9b80ae84ac64b2`
+- All 89 Android tests pass. One of them, YouTube with sound, met a robot check again and proves nothing.
+- `rust-browser-arm64-v8a.apk`, 106,171,148 bytes, SHA-256
+  `d9361d7f724b388be086b9cc1d64f2e0f70f5e9787d657c89e6de00c68618396`
 
-**On the way there,** in version 0.7.0:
+**On the way there,** in versions 0.7.0 and 0.7.1:
 
 - A Rust test failed once in several runs and showed a real fault: while the first connection always had something to read, as
   with fast internet and slow storage, the other three did not begin, and stopping had to wait. With storage
   slowed down on purpose, the old code failed three times out of three, and the new code passed three times.
+- `BarsTest.theFiveButtons` failed once and showed another fault: the address field was left, but the keyboard stayed open
+  with nothing to type into. The app relied on the change of focus to close it. It now looks after it for three
+  seconds and closes it. The fault is rare, so one green run does not prove by itself that it is gone.
 - `PagesTest.formsAndTheKeyboard` failed once: every letter arrived, but the form was not sent. It passed on the same APK
   and in the run above. A touch lost by the emulator is the likely cause, not proven. The test now makes a lost touch again and logs it.
 - `LibraryTest.downloads` could not see the notification at the top, though Android's own record showed it there for 6.6 seconds. The
