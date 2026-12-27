@@ -34,10 +34,12 @@ opens() {
   picture "$1"
   adb shell cat /sdcard/ui.xml | grep -oE '(text|package)="[^"]+"' | sort -u | head -n 30
   adb shell "dumpsys activity activities | grep -E 'ResumedActivity|mCurrentFocus'; ps -A | grep rustbrowser; dumpsys package $app | grep -E 'versionName|firstInstall|lastUpdate|stopped='"
+  adb logcat -d | grep -E "ActivityTaskManager|ActivityManager|RustBrowser" | grep "$app" | tail -n 40 | cut -c1-240
   # Where every thread of a browser that stands still is.
   adb root > /dev/null 2>&1 && adb wait-for-device
+  if [ -z "$(adb shell pidof "$app")" ]; then echo "Its process does not run"; failed=1; return; fi
   adb shell "kill -3 \$(pidof $app)"; sleep 5
-  adb shell 'cat $(ls -t /data/anr/* | head -n 1)' | grep -A25 -E '^"(main|DefaultDispatcher|Gecko)' | head -n 250
+  adb shell 'cat $(ls -t /data/anr/* | head -n 1)' < /dev/null | grep -A25 -E '^"(main|DefaultDispatcher|Gecko)' | head -n 250
   failed=1
 }
 
@@ -83,19 +85,27 @@ faults "a compiled browser"
 
 # A crash of native code at the start, which nobody can catch. The next start has to explain it.
 adb root > /dev/null 2>&1 && adb wait-for-device
-adb shell am force-stop "$app"; sleep 2
-icon; sleep 3
-adb shell "kill -11 \$(pidof $app)"; sleep 8
-icon; sleep 10
-adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-texts=$(adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"'); echo "$texts" | cut -c1-900
-grep -q "The browser could not start" <<< "$texts" || { echo "::error::A native crash at the start is not explained"; failed=1; }
-picture "8c-native-crash"
-adb shell cat /sdcard/ui.xml | grep -oE 'text="Open the browser"[^>]*bounds="[^"]+"' | grep -oE '[0-9]+' | tail -n 4 | tr '\n' ' ' > /tmp/button
-read -r left top right bottom < /tmp/button
-adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
-opens "8d-after-the-native-crash"
-faults "a native crash"
+# `EngineSwitches` keeps the engine from writing machine code of its own in the main process.
+areas=$(adb shell "grep -c js-executable /proc/\$(pidof $app)/maps" < /dev/null)
+echo "GENERATED CODE in the main process: $areas areas"
+[ "$areas" = 0 ] || [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 28 ] || { echo "::error::The engine did not read its switches"; failed=1; }
+for round in 1 2 3; do
+  # From the second crash on, Android puts a question of its own over everything.
+  [ "$round" = 1 ] || adb shell settings put global hide_error_dialogs 1
+  adb shell am force-stop "$app"; sleep 2
+  icon; sleep 3
+  adb shell "kill -11 \$(pidof $app)"; sleep 8
+  icon; sleep 10
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  texts=$(adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"'); echo "$texts" | cut -c1-900
+  grep -q "The browser could not start" <<< "$texts" || { echo "::error::A native crash at the start is not explained"; failed=1; }
+  picture "8c-native-crash-$round"
+  adb shell cat /sdcard/ui.xml | grep -oE 'text="Open the browser"[^>]*bounds="[^"]+"' | grep -oE '[0-9]+' | tail -n 4 | tr '\n' ' ' > /tmp/button
+  read -r left top right bottom < /tmp/button
+  adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+  opens "8d-after-the-native-crash-$round"
+  faults "native crash $round"
+done
 
 # What each of these leaves behind has to survive the update, too.
 number=9
