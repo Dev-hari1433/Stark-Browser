@@ -3,8 +3,24 @@
 26 December 2026, on top of version 0.6.0. What was asked for: an interface as easy and fast as that of
 the best Android browsers, under our own brand, and nothing that worked may break.
 
-**In short:** everything on the list is built. The newest version is 0.7.4, described first. In the build of 26 December, of the 87 tests on the finished APK, 86 pass. The last one, YouTube with
+**In short:** everything on the list is built. The newest version is 0.8.0, described first. In the build of 26 December, of the 87 tests on the finished APK, 86 pass. The last one, YouTube with
 sound, cannot be proven on GitHub's machines. Two tests passed only when their groups were run again, see "Checks".
+
+## Version 0.8.0: Stark Browser
+
+27 December 2026. The browser has a name of its own now, and a hawk as its logo. Nothing else changed since 0.7.4.
+
+- New: the name in the app, its reports, the README and the releases; the app icon, also as a themed icon; the pictures for notifications and new tabs.
+- Kept on purpose: the package name `dev.rustbrowser`. With another one, Android would install a second app without the bookmarks and settings.
+
+**Checks** on the minified ARM64 release APK of [run 52140862859](https://github.com/Dev-hari1433/rust-browser/actions/runs/52140862859):
+
+- 90 of the 91 Android tests pass on Android 14 in that run. `TabsTest.tabsLiveInGroups` failed because the test held a tab that
+  the list had just drawn anew. Only the test was changed, and it [passes on the same APK](https://github.com/Dev-hari1433/rust-browser/actions/runs/52146568018).
+  YouTube with sound met a robot check again and proves nothing.
+- [Installed over 0.7.4](https://github.com/Dev-hari1433/rust-browser/actions/runs/52142662390) on Android 11, 14, 15 and 16, the app opened ten times out of ten on each.
+- `rust-browser-arm64-v8a.apk`, 106,181,917 bytes, SHA-256
+  `4ff28bf05010afd696ddf268b70b093c06f0c14878dcb0fe4e9d947202abdb34`
 
 ## Version 0.7.4: the start, and videos that go on
 
