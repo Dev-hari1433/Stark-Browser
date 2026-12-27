@@ -4,7 +4,7 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 
 ## Unreleased
 
-## 0.8.0 - 2026-12-27
+## [0.8.0] - 2026-12-27
 
 ### Changed
 - Rust Browser is now called Stark Browser, with a hawk as its logo. It installs over the version before and keeps
@@ -55,7 +55,7 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 - YouTube holds videos back whose ads are blocked. Its mobile page now asks for them without ads.
 - Requests of pages no longer pass the blocker twice, and the parts of a YouTube video do not wait for it.
 
-## [0.6.0] - 2026-12-26
+## 0.6.0 - 2026-12-26
 
 The first public preview.
 
@@ -75,4 +75,4 @@ The first public preview.
 ### Fixed
 - The likely cause of a rare crash during downloads: a foreground service that stopped too early.
 
-[0.6.0]: https://github.com/Dev-hari1433/rust-browser/releases/tag/v0.6.0
+[0.8.0]: https://github.com/Dev-hari1433/rust-browser/releases/tag/v0.8.0
