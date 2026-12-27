@@ -26,6 +26,13 @@ Interface in Kotlin and Jetpack Compose.
 [Build](#build-from-source) ·
 [Contribute](#contributing)
 
+<br>
+
+<a href="https://github.com/Dev-hari1433/Stark-Browser/blob/main/docs/video/stark-browser-promo.mp4"><img src="docs/video/preview.webp" alt="Stark Browser in 38 seconds: ads and trackers blocked, the small video window, locked private tabs, tab groups and fast downloads" width="100%"></a>
+
+[**▶ Watch it with sound**](https://github.com/Dev-hari1433/Stark-Browser/blob/main/docs/video/stark-browser-promo.mp4) (38 seconds)<br>
+<sub>Film in the small window: <a href="https://peach.blender.org/">Big Buck Bunny</a>, © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></sub>
+
 </div>
 
 ---
