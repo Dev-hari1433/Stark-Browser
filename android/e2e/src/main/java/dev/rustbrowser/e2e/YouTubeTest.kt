@@ -36,8 +36,18 @@ class YouTubeTest {
     /** Plays a video and asks Android whether the app is making sound. */
     @Test
     fun b_aVideoPlaysWithSound() {
+        try {
+            playVideo()
+        } finally {
+            // The next test needs the shield, however this one ended.
+            if (refused) app.turnShield()
+        }
+    }
+
+    private var refused = false
+
+    private fun playVideo() {
         app.type("https://m.youtube.com/watch?v=aqz-KE-bpKQ")
-        var refused = false
         SystemClock.sleep(15_000)
         var sound = false
         var end = SystemClock.uptimeMillis() + 60_000
