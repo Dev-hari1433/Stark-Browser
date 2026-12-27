@@ -3,8 +3,8 @@
 26 December 2026, on top of version 0.6.0. What was asked for: an interface as easy and fast as that of
 the best Android browsers, under our own brand, and nothing that worked may break.
 
-**In short:** everything on the list is built. The last run of the 87 tests on the finished APK is still going,
-and its results and checksum follow here.
+**In short:** everything on the list is built. Of the 87 tests on the finished APK, 86 pass. The last one, YouTube with
+sound, cannot be proven on GitHub's machines. Two tests passed only when their groups were run again, see "Checks".
 
 ## Before and after
 
@@ -47,16 +47,16 @@ Measured by `SpeedTest` on the same kind of emulator, once with the APK of 0.6.0
 | Opening the tabs, half of the frames within | 300 ms (one run) | 150 and 300 ms |
 | Scrolling the settings, half of the frames within | 150 ms (one run) | 150 and 300 ms |
 
-Three later runs of this version had cold starts of 1,297, 1,307 and 1,862 ms. GitHub gives every run another machine, and the same version differs from run to run by more than the
+Five later runs of this version had cold starts of 942, 955, 1,297, 1,307 and 1,862 ms. GitHub gives every run another machine, and the same version differs from run to run by more than the
 two versions do. **So these numbers show no loss, and prove no gain either.**
 
 Loading many parts of a page did get faster. Each of them asks the blocker, and that way is shorter now.
 A page with 200 parts, three times in each run:
 
-| | Before that change, one run | After it, three runs |
+| | Before that change, one run | After it, five runs |
 |---|---|---|
-| All 200 parts | 2.5 to 3.8 s | 1.7 to 2.5 s |
-| One part, median | 37 to 101 ms | 15 to 31 ms |
+| All 200 parts | 2.5 to 3.8 s | 1.0 to 2.5 s |
+| One part, median | 37 to 101 ms | 11 to 31 ms |
 
 **Not proven: 5 % dropped frames at most.** GitHub's emulators draw without a graphics card, and there
 even 0.6.0 drops nearly every frame. The numbers only compare the two versions. Smoothness has to be judged on a phone.
@@ -77,7 +77,25 @@ even 0.6.0 drops nearly every frame. The numbers only compare the two versions. 
 
 ## Checks
 
-Results follow when the last run ends.
+All on the minified ARM64 release APK, [run 52004230739](https://github.com/Dev-hari1433/rust-browser/actions/runs/52004230739),
+on an Android 14 emulator:
+
+| Check | Result |
+|---|---|
+| Rust: `fmt`, `clippy`, tests | clean, 371 pass |
+| App: unit tests and lint; scripts of the extension | pass; 31 pass |
+| Android tests | 86 of 87 pass, `YouTubeTest` with sound is not proven |
+| APK | `rust-browser-arm64-v8a.apk`, 106,133,960 bytes, aligned to 16 KB |
+| SHA-256 | `82e1f19285ddb927405d2f9958c96b2a8292a4c5452307694980ca1d6fc7ec45` |
+
+**Two tests failed at first:** `SettingsTest.privateTabsCanBeLocked` and `LibraryTest.manySmallDownloadsInARow`. Both times
+the app crashed seconds after its start, before the test had checked anything. On the same APK, without any change, both
+groups then passed.
+
+Both crashes happened at the address of ARM64 code made while the app runs: once JavaScript compiled by Gecko, once a callback
+of JNA, the bridge to Rust. The emulator translates ARM64 code for another processor, and the likely cause is that it
+did not do so there. This is not proven, since the crash reports hold no registers. **If the app ever closes by itself on a real
+phone, this explanation is wrong,** and the crash report under Settings, "Diagnostics and about" is needed.
 
 ## What only a phone can show
 
