@@ -167,7 +167,8 @@ class FaultsTest : FeatureTest() {
         assertTrue("There is no process", waitFor { app.pid().isNotEmpty() })
         SystemClock.sleep(2_000)
         // As an error that nobody caught, in the first seconds.
-        app.shell("am crash $APP")
+        // By number, because the name can also lead to a helper of the engine.
+        app.shell("am crash ${app.pid()}")
         assertShown("The browser could not start")
         app.screenshot("start-failed")
         assertShown(By.textContains("RemoteServiceException"))
