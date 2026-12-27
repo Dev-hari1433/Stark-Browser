@@ -447,6 +447,8 @@ async fn receive(
             progress.reported = received;
             on_event(Event::Progress { received });
         }
+        // Otherwise it could not be stopped while there is always something to read.
+        tokio::task::coop::consume_budget().await;
     }
 }
 

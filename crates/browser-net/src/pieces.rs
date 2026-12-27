@@ -214,11 +214,12 @@ pub(crate) async fn receive(
     let pieces = Mutex::new(Pieces { part, file, total, received: reported, list });
 
     let mut workers = FuturesUnordered::new();
-    workers.push(work(source, source.client.clone(), &pieces, Some(first)));
+    // Before the one that has its answer already, which would leave them less to do.
     for _ in 1..CONNECTIONS {
         // With HTTP/2, all requests of one client would share a single connection.
         workers.push(work(source, source.client.separate(), &pieces, None));
     }
+    workers.push(work(source, source.client.clone(), &pieces, Some(first)));
     let mut failure = None;
     let mut saved = Instant::now();
     let mut tick = tokio::time::interval(PROGRESS_INTERVAL);
@@ -302,6 +303,8 @@ async fn fetch_piece(
         if !lock(pieces).write(index, &data)? {
             return Ok(());
         }
+        // A connection that always has something would keep the others and the progress waiting.
+        tokio::task::coop::consume_budget().await;
     }
 }
 

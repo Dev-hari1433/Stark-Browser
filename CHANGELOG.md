@@ -29,6 +29,8 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 - Reader mode is only offered at the bottom of a page if you switch that on. It is in the menu.
 
 ### Fixed
+- With fast internet and slow storage, a large download used only one of its four connections, and
+  could not be stopped for a while.
 - The small video window also opens for players that a site takes from another one, after going
   back to a page, and on phones that do not open it by themselves.
 - Scrolling stays smooth while comments load, and the bars no longer turn back while a page flies on.
