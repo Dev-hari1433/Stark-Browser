@@ -70,4 +70,19 @@ faults "the later starts"
 adb uninstall "$app"; adb install --abi "$1" "apk/$file"
 icon; opens "8-new"
 faults "a new installation"
+
+# What each of these leaves behind has to survive the update, too.
+number=9
+for test in ${LEFTOVERS:-}; do
+  adb uninstall "$app" > /dev/null; adb uninstall "$app.e2e" > /dev/null
+  adb install --abi "$1" "old/$file" > /dev/null; adb install old/e2e.apk > /dev/null
+  timeout 300 adb shell am instrument -w -e class "$app.e2e.$test" "$app.e2e/androidx.test.runner.AndroidJUnitRunner" | grep -E '^(OK|FAILURES|Tests run)'
+  adb logcat -c
+  adb install -r --abi "$1" "apk/$file"
+  icon; opens "$number-after-${test/\#/-}"
+  sleep 10
+  adb shell pidof "$app" > /dev/null || { echo "::error::$test: the browser has ended"; failed=1; }
+  faults "$test"
+  number=$((number + 1))
+done
 exit "$failed"

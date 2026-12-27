@@ -257,6 +257,7 @@ jobs:
     timeout-minutes: 40
     env:
       ABI: ${{ matrix.api == 34 && 'arm64-v8a' || 'x86_64' }}
+      LEFTOVERS: ${{ inputs.tests }}
     strategy:
       fail-fast: false
       matrix:
