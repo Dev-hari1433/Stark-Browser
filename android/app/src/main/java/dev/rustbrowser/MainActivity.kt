@@ -40,6 +40,9 @@ class MainActivity : ComponentActivity() {
     /** When the app last opened something over itself. */
     private var asked = -OWN_START
 
+    /** Tells this one from others that Android made before or since. */
+    private var number = 0
+
     /** Hears of questions for permissions, which no method of an activity is called for. */
     private val permissions = object : ActivityCompat.PermissionCompatDelegate {
         override fun requestPermissions(activity: Activity, permissions: Array<String>, requestCode: Int): Boolean {
@@ -47,6 +50,7 @@ class MainActivity : ComponentActivity() {
             return false
         }
 
+        @Deprecated("In Android, too")
         override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) = false
     }
 
@@ -60,6 +64,7 @@ class MainActivity : ComponentActivity() {
         start.setKeepOnScreenCondition { engine.settings.value == null && engine.failure.value == null }
         enableEdgeToEdge()
         ActivityCompat.setPermissionCompatDelegate(permissions)
+        number = ++latest
         beFluent()
         (application as BrowserApplication).media
         lifecycleScope.launch {
@@ -99,7 +104,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (ActivityCompat.getPermissionCompatDelegate() === permissions) ActivityCompat.setPermissionCompatDelegate(null)
+        // Not if another one has taken over already.
+        if (number == latest) ActivityCompat.setPermissionCompatDelegate(null)
         super.onDestroy()
     }
 
@@ -185,5 +191,6 @@ class MainActivity : ComponentActivity() {
         val ADDRESS = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
         const val MAX_SEARCH = 500
         const val OWN_START = 1_000L
+        var latest = 0
     }
 }
