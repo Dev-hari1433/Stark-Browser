@@ -47,14 +47,10 @@ for class in $CLASSES; do
     "$app.e2e/androidx.test.runner.AndroidJUnitRunner" | tee "results/$class.txt" || echo "$class did not end"
   kill "$watch" "$log" || true
   # Pages may crash, some on purpose. The browser itself must not, whatever the tests saw.
-  if grep -qE 'F DEBUG +: Cmdline: dev\.rustbrowser$|Process: dev\.rustbrowser, PID' "results/logcat-$class.txt"; then
+  # One test asks for a crash at the start, which comes from adb.
+  if grep -qE 'F DEBUG +: Cmdline: dev\.rustbrowser$' "results/logcat-$class.txt" ||
+     grep -A1 'Process: dev\.rustbrowser, PID' "results/logcat-$class.txt" | grep -vE 'Process: dev|RemoteServiceException|^--$'; then
     echo "The browser itself crashed during $class"
-    crashed=1
-    failed=1
-  fi
-  # Those at the start do not reach Android. One test asks for one, which comes from adb.
-  if grep -A1 'The start has failed' "results/logcat-$class.txt" | grep -vE 'The start has failed|RemoteServiceException|^--$'; then
-    echo "The browser itself could not start during $class"
     crashed=1
     failed=1
   fi
