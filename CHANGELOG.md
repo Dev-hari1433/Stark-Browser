@@ -75,4 +75,4 @@ The first public preview.
 ### Fixed
 - The likely cause of a rare crash during downloads: a foreground service that stopped too early.
 
-[0.8.0]: https://github.com/Dev-hari1433/rust-browser/releases/tag/v0.8.0
+[0.8.0]: https://github.com/Dev-hari1433/Stark-Browser/releases/tag/v0.8.0

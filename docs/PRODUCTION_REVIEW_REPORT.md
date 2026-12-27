@@ -4,7 +4,7 @@
 an interface and icon of the first rank, the download crash, honest tests, and a build that is ready
 for release.
 
-**In short:** everything on the list is built, and all checks are green in [run 60](https://github.com/Dev-hari1433/rust-browser/actions/runs/51946360630). Of the 67 tests
+**In short:** everything on the list is built, and all checks are green in [run 60](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/51946360630). Of the 67 tests
 of the finished APK, 66 pass. The last one, a YouTube video with sound, could not be tried, because YouTube
 asks the test machines to prove that they are a person. The download crash was never seen on a test machine,
 so its fix is the likely one and not a proven one. What only a phone can show is listed at the end.
@@ -104,7 +104,7 @@ room; ads in YouTube's answers; YouTube in airplane mode. That makes 67 tests of
 
 ## E. Scorecard
 
-Built from commit `edefb61` in [run 60](https://github.com/Dev-hari1433/rust-browser/actions/runs/51946360630).
+Built from commit `edefb61` in [run 60](https://github.com/Dev-hari1433/Stark-Browser/actions/runs/51946360630).
 
 | | Result |
 |---|---|
