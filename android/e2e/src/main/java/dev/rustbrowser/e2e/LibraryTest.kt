@@ -97,11 +97,17 @@ class LibraryTest : FeatureTest() {
         app.headsUp(true)
         app.tapInPage("Get waves")
         // Which part of the system draws it differs, so this is for the pictures and the log.
-        // A busy emulator can be many seconds behind with it.
         val begin = SystemClock.uptimeMillis()
-        val dropped = app.find(By.textContains("e2e-waves.bin").pkg("com.android.systemui"), 30_000) != null
+        val dropped = app.find(By.textContains("e2e-waves.bin").pkg("com.android.systemui"), 8_000) != null
         Log.i("E2E", "RESULT notification at the top: $dropped after ${SystemClock.uptimeMillis() - begin} ms")
         app.screenshot("download-at-the-top")
+        // Android's own record of what it does with notifications says why.
+        for (part in listOf("NotifHeadsUpLog", "NotifInterruptLog", "NotifInterruptionLog", "NotifBindPipelineLog", "NotifInflationLog")) {
+            val lines = app.shell("dumpsys activity service com.android.systemui/.SystemUIService $part").lines()
+            val ours = lines.filter { "rustbrowser" in it || "eads" in it }
+            Log.i("E2E", "SYSTEM $part: ${lines.size} lines, ${ours.size} of them ours")
+            for (line in ours.take(60)) Log.i("E2E", "SYSTEM ${line.trim().take(300)}")
+        }
         app.headsUp(false)
         val channels = app.shell("dumpsys notification --noredact").lineSequence().filter { "NotificationChannel{" in it && "-on-top" in it }.toList()
         assertTrue("Android may show it at the top: $channels", channels.any { "downloads-on-top" in it && "mImportance=4" in it })
