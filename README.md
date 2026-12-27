@@ -9,14 +9,14 @@ Pages by [GeckoView](https://geckoview.dev), the engine of Firefox. Decisions by
 Interface in Kotlin and Jetpack Compose.
 
 [![Android](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml)
-[![Release 0.8.0](https://img.shields.io/badge/release-v0.8.0-FF5722)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
-[![Download the APK](https://img.shields.io/badge/download-APK-FF8A00?logo=android&logoColor=white)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-6366F1)](LICENSE)
+[![Release 0.8.0](docs/images/badges/release.svg)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
+[![Download the APK](docs/images/badges/download.svg)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
+[![License: MIT](docs/images/badges/license.svg)](LICENSE)
 
-![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-2024-B7410E?logo=rust&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
-![GeckoView](https://img.shields.io/badge/GeckoView-162-FF7139?logo=firefoxbrowser&logoColor=white)
+![Android 8+](docs/images/badges/android.svg)
+![Rust](docs/images/badges/rust.svg)
+![Kotlin](docs/images/badges/kotlin.svg)
+![GeckoView](docs/images/badges/geckoview.svg)
 
 [**Download**](#download) ·
 [Screenshots](#screenshots) ·
