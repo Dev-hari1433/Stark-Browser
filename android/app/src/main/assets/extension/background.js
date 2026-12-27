@@ -436,6 +436,7 @@ browser.tabs.onRemoved.addListener((tab) => zooms.delete(tab));
 // See the files for what they do. They are only there while they are wanted, because a
 // script in a page has no other way to learn about the settings before the page starts.
 const YOUTUBE = {
+  playing: { js: ["youtube/playing.js"] },
   ads: { js: ["youtube/ads.js"], css: ["youtube/ads.css"] },
   shorts: { css: ["youtube/shorts.css"] },
   promoted: { css: ["youtube/promoted.css"] },
@@ -459,7 +460,7 @@ function changeScripts() {
   // One after the other, or two changes in a row would mix.
   changing = changing.then(async () => {
     const scripts = Object.entries(YOUTUBE)
-      .filter(([name]) => rules[name].length)
+      .filter(([name]) => rules[name]?.length)
       .map(([name, files]) => ({
         id: `youtube-${name}`,
         matches: rules[name].map((host) => `*://${host}/*`),

@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         engine.send { setVisible(true) }
+        videoWindow.whyNot()?.let { engine.showMessage(getString(it)) }
     }
 
     override fun onStop() {

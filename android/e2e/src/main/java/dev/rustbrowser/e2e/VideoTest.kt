@@ -44,10 +44,14 @@ class VideoTest : FeatureTest() {
                      && document.elementFromPoint(innerWidth / 2, innerHeight - 2) === film;
                    if (all != covers) say((covers = all) ? 'covers the page' : 'part of the page');
                  }, 300);
+                 // What a site like YouTube could notice.
+                 document.addEventListener('visibilitychange', () => fetch('/noticed-hidden'));
+                 addEventListener('blur', () => fetch('/noticed-blur'));
+                 addEventListener('resize', () => fetch('/noticed-size'));
                  document.onfullscreenchange = () => say(document.fullscreenElement ? 'full' : 'normal');
                </script>""",
         )
-        site.on("/tick") { Answer("") }
+        for (path in listOf("/tick") + NOTICES) site.on(path) { Answer("") }
         open("/film", "Film")
     }
 
@@ -57,6 +61,9 @@ class VideoTest : FeatureTest() {
         app.allowControls()
         app.waitUntil("Android plays sound of the app") { app.isPlayingSound() }
     }
+
+    /** For `youtube/playing.js`, which has to hide all of it from YouTube. */
+    private fun logNotices(moment: String) = Log.i("E2E", "NOTICED $moment: ${NOTICES.associateWith(site::hits)}")
 
     private fun assertItGoesOn(why: String) {
         val before = site.hits("/tick")
@@ -73,6 +80,7 @@ class VideoTest : FeatureTest() {
         assertTrue("the notification", "The lighthouse" in app.shell("dumpsys notification --noredact"))
         app.device.pressHome()
         SystemClock.sleep(3_000)
+        logNotices("behind other apps")
         assertItGoesOn("it plays while the app is away")
 
         // The buttons of the lock screen and of headphones.
@@ -192,6 +200,7 @@ class VideoTest : FeatureTest() {
         SystemClock.sleep(1_500)
         app.screenshot("picture-in-picture-from-page")
         site.waitForWords("covers the page")
+        logNotices("in the small window")
 
         app.shell("am start -n $APP/.MainActivity")
         app.waitUntil("it is large again") { !isSmallWindow() }
@@ -266,5 +275,6 @@ class VideoTest : FeatureTest() {
         /** Newer versions of Android write the names, older ones the numbers. */
         val PLAYING = listOf("PLAYING", "3")
         val PAUSED = listOf("PAUSED", "2")
+        val NOTICES = listOf("/noticed-hidden", "/noticed-blur", "/noticed-size")
     }
 }

@@ -239,6 +239,8 @@ test("the console is listened to only with the developer tools, and nothing is r
 
 test("the scripts for YouTube follow the settings", async () => {
   const extension = background(async () => ({}));
+  await extension.push({ ...NOTHING, playing: ["m.youtube.com"] });
+  assert.deepEqual([...extension.registered.keys()], ["youtube-playing"]);
   await extension.push({ ...NOTHING, ads: ["m.youtube.com"], shorts: ["m.youtube.com"] });
   assert.deepEqual([...extension.registered.keys()], ["youtube-ads", "youtube-shorts"]);
   const ads = plain(extension.registered.get("youtube-ads"));
@@ -491,6 +493,68 @@ test("a video that becomes large later is noticed as well", async () => {
   await page.happens("timeupdate");
   await later(1000);
   assert.deepEqual(page.told(), [[640, 360]]);
+});
+
+// --- youtube/playing.js ---
+
+/** YouTube's page with a video, and what it would do when it notices that it was left. */
+function leaving() {
+  const listeners = [];
+  const listen = (on) => (name, action, capture) => listeners.push({ on, name, action, capture });
+  const video = `Object.assign(new HTMLMediaElement(), { paused: false, ended: false, muted: false })`;
+  const context = vm.createContext({ Date, setInterval() {}, now: 0, console });
+  vm.runInContext(`
+    var window = globalThis; var document = {}; var navigator = { userActivation: { isActive: false } };
+    window.HTMLMediaElement = class { pause() { this.paused = true; } };
+    window.MediaSession = class { setActionHandler(action, handler) { (this.handlers ??= {})[action] = handler; } };
+  `, context);
+  context.addEventListener = listen("window");
+  context.document.addEventListener = listen("document");
+  vm.runInContext(source("youtube/playing.js"), context);
+  const run = (code) => vm.runInContext(code, context);
+  return {
+    run,
+    video: () => run(`video = ${video}`),
+    /** Returns whether the page hears of it. */
+    happens(name, target = "document") {
+      let heard = true;
+      const event = { target: run(target), stopImmediatePropagation() { heard = false; } };
+      listeners.filter((it) => it.name === name).forEach((it) => it.action(event));
+      return heard;
+    },
+  };
+}
+
+test("YouTube does not notice that the browser was left", () => {
+  const page = leaving();
+  assert.equal(page.run("`${document.hidden} ${document.visibilityState} ${document.hasFocus()}`"), "false visible true");
+  assert.equal(page.happens("visibilitychange"), false);
+  assert.equal(page.happens("blur", "window"), false);
+  assert.equal(page.happens("blur", "({ tagName: 'INPUT' })"), true, "a field may know");
+});
+
+test("a video that plays is only paused by the user once the browser was left", () => {
+  const page = leaving();
+  page.video();
+  page.run("video.pause()");
+  assert.equal(page.run("video.paused"), true, "in the page as ever");
+  page.happens("blur", "window");
+  page.video();
+  page.run("video.pause()");
+  assert.equal(page.run("video.paused"), false, "not by YouTube");
+  page.run("session = new MediaSession(); session.setActionHandler('pause', () => video.pause()); session.handlers.pause()");
+  assert.equal(page.run("video.paused"), true, "by the button of the small window");
+  page.video();
+  page.happens("focus", "window");
+  page.run("video.pause()");
+  assert.equal(page.run("video.paused"), true, "back in the page");
+});
+
+test("YouTube's own switches against small windows are turned off", () => {
+  const page = leaving();
+  page.run("configs = { a: { serializedExperimentFlags: 'x=true&html5_picture_in_picture_blocking_onresize=true&y=1' }, b: {} }; ytcfg = { get: () => configs }");
+  page.happens("DOMContentLoaded");
+  assert.equal(page.run("configs.a.serializedExperimentFlags"), "x=true&html5_picture_in_picture_blocking_onresize=false&y=1");
 });
 
 // --- youtube/ads.js ---

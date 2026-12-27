@@ -1,6 +1,7 @@
 package dev.rustbrowser.device
 
 import android.app.Activity
+import android.app.AppOpsManager
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
 import android.content.pm.ActivityInfo
@@ -8,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.Process
 import android.util.Log
 import android.util.Rational
 import dev.rustbrowser.R
@@ -35,6 +37,10 @@ class VideoWindow(
         /** A video that rests does not follow the user out of the app. */
         val opens get() = playing && allowed
     }
+
+    /** Why the window did not open when the app was left, until the user hears of it. */
+    private var refusal: Int? = null
+    private var hasSaidWhy = false
 
     private var plan: Plan? = null
     private var sent: Plan? = null
@@ -81,7 +87,31 @@ class VideoWindow(
      * itself, and then this is not called or [open] refuses. But not every phone does that.
      */
     fun onLeaving() {
-        open()
+        refusal = null
+        if (plan?.opens != true || open()) return
+        refusal = when {
+            !isPossible -> R.string.small_window_missing
+            !isAllowed() -> R.string.small_window_forbidden
+            else -> null
+        }
+    }
+
+    /** The user is back. Returns what to tell about the window that did not open, once. */
+    fun whyNot(): Int? {
+        val why = refusal?.takeUnless { hasSaidWhy }
+        refusal = null
+        if (why != null) hasSaidWhy = true
+        return why
+    }
+
+    /** Android has a switch for every app, which some phones turn off by themselves. */
+    private fun isAllowed(): Boolean = try {
+        @Suppress("DEPRECATION") // Its replacement starts with Android 10 and does the same.
+        activity.getSystemService(AppOpsManager::class.java)
+            .checkOpNoThrow(AppOpsManager.OPSTR_PICTURE_IN_PICTURE, Process.myUid(), activity.packageName) == AppOpsManager.MODE_ALLOWED
+    } catch (error: RuntimeException) {
+        Log.w("RustBrowser", "Nobody knows whether small windows are allowed", error)
+        true
     }
 
     /** Also for the Back button, which Android does not count as leaving. Returns whether it opens. */

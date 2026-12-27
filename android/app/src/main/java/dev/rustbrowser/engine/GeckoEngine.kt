@@ -72,6 +72,7 @@ class GeckoEngine(private val context: Context, private val host: EngineHost) : 
             )
             .aboutConfigEnabled(false)
             .consoleOutput(false)
+            .configFilePath(EngineSwitches.file(context))
             .build(),
     )
     @Volatile
@@ -355,6 +356,7 @@ class GeckoEngine(private val context: Context, private val host: EngineHost) : 
         )
         dark = settings.dark
         extension?.console = settings.console
+        extension?.keepsPlaying = settings.backgroundPlayback
         extension?.rules = settings.pages
         backgroundPlayback = settings.backgroundPlayback
         pages.values.forEach(::keep)

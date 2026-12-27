@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Rust Browser",
   "description": "Connects pages with the browser: blocking, HTTPS, zoom, your scripts and styles.",
-  "version": "2.0",
+  "version": "2.1",
   "browser_specific_settings": {
     "gecko": {
       "id": "extension@rustbrowser.dev"

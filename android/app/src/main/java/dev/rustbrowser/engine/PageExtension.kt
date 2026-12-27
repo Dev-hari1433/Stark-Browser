@@ -58,6 +58,14 @@ class PageExtension(
             send(value)
         }
 
+    /** Whether YouTube goes on when the app is left. */
+    var keepsPlaying = false
+        set(value) {
+            if (value == field) return
+            field = value
+            rules?.let(::send)
+        }
+
     private fun send(rules: PageRules) = tell(
         JSONObject().put("type", "rules").put(
             "rules",
@@ -66,6 +74,7 @@ class PageExtension(
                 .put("scriptless", JSONArray(rules.scriptless))
                 .put("allScriptless", rules.allScriptless)
                 .put("scripted", JSONArray(rules.scripted))
+                .put("playing", JSONArray(if (keepsPlaying) YOUTUBE else emptyList<String>()))
                 .put("ads", JSONArray(rules.youtubeAds))
                 .put("shorts", JSONArray(rules.youtubeShorts))
                 .put("promoted", JSONArray(rules.youtubePromoted))
@@ -342,5 +351,6 @@ class PageExtension(
     private companion object {
         const val TAG = "RustBrowser"
         const val MAX_HTML = 8_000_000
+        val YOUTUBE = listOf("m.youtube.com", "www.youtube.com", "music.youtube.com", "www.youtube-nocookie.com")
     }
 }
