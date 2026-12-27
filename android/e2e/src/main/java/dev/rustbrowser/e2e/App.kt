@@ -674,14 +674,14 @@ class App {
         var text = ""
         while (SystemClock.uptimeMillis() < end && "Time:" !in text) {
             text = try {
-                find(By.textContains("Rust Browser error report"))?.text.orEmpty()
+                find(By.textContains("Orbit Browser error report"))?.text.orEmpty()
             } catch (error: StaleObjectException) {
                 ""
             }
         }
         tap("Close")
         // Until then, the dialog gets what is typed. Pages can have a "Close" as well.
-        seeNoMore(By.textContains("Rust Browser error report"))
+        seeNoMore(By.textContains("Orbit Browser error report"))
         SystemClock.sleep(500)
         check("Time:" in text) { "The technical details stay empty: $text" }
         return text

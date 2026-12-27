@@ -117,5 +117,5 @@ private val CheckStage.label
 private fun asText(address: String, steps: List<CheckStep>): String {
     if (steps.isEmpty()) return ""
     val lines = steps.map { "${it.stage}: ${if (it.ok) "ok" else "failed"} after ${it.millis} ms, ${it.details}" }
-    return "Rust Browser network check of $address\n" + lines.joinToString("\n") + "\n\n"
+    return "Orbit Browser network check of $address\n" + lines.joinToString("\n") + "\n\n"
 }

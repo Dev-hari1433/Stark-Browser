@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.webp" alt="Rust Browser for Android" width="100%">
+<img src="docs/images/banner.webp" alt="Orbit Browser for Android" width="100%">
 
 <br><br>
 
@@ -20,7 +20,7 @@ Interface in Kotlin and Jetpack Compose.
 
 [**Download**](#download) ·
 [Screenshots](#screenshots) ·
-[What is new](#what-is-new-in-07) ·
+[What is new](#what-is-new) ·
 [Features](#features) ·
 [How it works](#how-it-works) ·
 [Build](#build-from-source) ·
@@ -63,13 +63,14 @@ Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 </tr>
 </table>
 
-<sub>Taken from the release APK of version 0.7.4 on an Android 14 emulator. The film is
+<sub>Taken from the release APK of version 0.8.0 on an Android 14 emulator. The film is
 <a href="https://peach.blender.org/">Big Buck Bunny</a>, © Blender Foundation,
 <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Text and photo in the reader are from Wikipedia's article
 <a href="https://en.wikipedia.org/wiki/Lighthouse">Lighthouse</a>, which names authors and licences.</sub>
 
-## What is new in 0.7
+## What is new
 
+- **A new name and logo:** Rust Browser is now Orbit Browser. It installs over the old one and keeps your bookmarks and settings.
 - **A button for the small video window**, next to the shield while a video plays. The window also opens by itself when
   you leave the browser.
 - **Five buttons within reach of your thumb:** Home, Bookmarks, Search, Tabs and Menu. The menu can be arranged as you like.
@@ -217,5 +218,5 @@ It stands on the work of others, which keeps its own licences: GeckoView by Mozi
 [filter lists](crates/browser-net/lists/README.md) of EasyList, uBlock Origin and AdGuard (GPL 3.0, or
 CC BY-SA for EasyList).
 
-Rust Browser is an independent project. It is not connected with the Rust Foundation, Mozilla, Brave or
+Orbit Browser is an independent project, called Rust Browser until version 0.7.4. It is not connected with the Rust Foundation, Mozilla, Brave or
 Google. Their names belong to them.

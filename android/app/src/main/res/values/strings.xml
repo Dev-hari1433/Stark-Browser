@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rust Browser</string>
+    <string name="app_name">Orbit Browser</string>
     <string name="address_hint">Search or type an address</string>
     <string name="address_hint_private">Search or type an address privately</string>
     <string name="back">Back</string>
@@ -606,7 +606,7 @@
     <string name="open_small_window">Play in a small window</string>
     <string name="small_window_failed">The small window could not open</string>
     <string name="small_window_missing">This phone has no small windows for videos</string>
-    <string name="small_window_forbidden">Your phone does not allow small windows for this browser. Allow it in Settings, Apps, Rust Browser, Picture-in-picture.</string>
+    <string name="small_window_forbidden">Your phone does not allow small windows for this browser. Allow it in Settings, Apps, Orbit Browser, Picture-in-picture.</string>
     <string name="picture_in_picture_details">A video that plays goes on in a corner when you leave the app</string>
     <string name="protected_media">Play protected videos</string>
     <string name="protected_media_details">Film services need a component from Google for that</string>

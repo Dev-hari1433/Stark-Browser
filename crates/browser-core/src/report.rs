@@ -66,7 +66,7 @@ pub fn error_report(
     };
     let connection = if network.connected { network.kind.as_str() } else { "none" };
 
-    let mut text = String::from("Rust Browser error report\n");
+    let mut text = String::from("Orbit Browser error report\n");
     for (name, value) in [
         ("Host", page.host.clone()),
         ("State", state.to_owned()),
