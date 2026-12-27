@@ -1,6 +1,7 @@
 package dev.rustbrowser.e2e
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import org.junit.Assert.assertEquals
@@ -51,7 +52,7 @@ class PagesTest : FeatureTest() {
             "/form", "Form", "#fff",
             """<h1>Form</h1><form method=post action='/sent'><input id=word name=word aria-label='Your word'>
                <button>Send it</button></form>
-               <script>word.onfocus = () => say('focused')</script>""",
+               <script>word.onfocus = () => say('focused'); word.onkeydown = (event) => { if (event.key == 'Enter') say('enter') }</script>""",
         )
         site.on("/sent") { Answer(site.html("Sent", "#0f0", "<h1>Got ${it.method} ${it.body}</h1>")) }
         // Android 14 hides most of the keyboard otherwise, because the emulator has a real one.
@@ -62,6 +63,14 @@ class PagesTest : FeatureTest() {
         app.waitUntil("the keyboard is open") { "mInputShown=true" in app.shell("dumpsys input_method") }
         SystemClock.sleep(1_500)
         app.typeOnTheScreen("lighthouse")
+        app.tapSendKey()
+        // As with the letters: a touch that a busy phone lost is made again. One that has arrived
+        // has to send the form.
+        val arrived = { site.heard("enter") || site.hits("/sent") > 0 }
+        if (runCatching { app.waitUntil("the key arrives", 10_000) { arrived() } }.isFailure) {
+            Log.w("E2E", "LOST the touch of the key that sends")
+            app.tapSendKey()
+        }
         app.seeInPage("Got POST word=lighthouse")
         // Also where the keyboard was.
         app.waitForColor(GREEN, y = 0.75f)

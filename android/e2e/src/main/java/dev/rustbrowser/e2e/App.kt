@@ -504,7 +504,7 @@ class App {
         }
     }
 
-    /** Taps the keys of the keyboard on the screen, and the one that sends the form at the end. */
+    /** Taps the keys of the keyboard on the screen, one after the other. */
     fun typeOnTheScreen(word: String) {
         for (length in 1..word.length) {
             val letter = word[length - 1]
@@ -521,6 +521,10 @@ class App {
             }
         }
         screenshot("keyboard")
+    }
+
+    /** The one in the corner, which sends a form. */
+    fun tapSendKey() {
         tapKey(By.res(Pattern.compile(".*:id/key_pos_ime_action")), 0.92f to 0.908f)
     }
 
