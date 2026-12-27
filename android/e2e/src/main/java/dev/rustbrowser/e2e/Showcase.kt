@@ -78,7 +78,7 @@ class Showcase : FeatureTest() {
         app.see("Learn HTML")
         repeat(3) {
             val tab = app.find(By.res("tab-3"), 2_000)?.visibleBounds ?: return@repeat
-            val group = app.see("Learn HTML").parent.visibleBounds
+            val group = app.see("Learn HTML").parent?.visibleBounds ?: return@repeat
             app.device.drag(tab.centerX(), tab.centerY(), group.centerX(), group.centerY(), 40)
         }
         take("tabs")
