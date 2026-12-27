@@ -70,7 +70,7 @@ Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 
 ## What is new
 
-- **A new name and logo:** Rust Browser is now Stark Browser. It installs over the old one and keeps your bookmarks and settings.
+- **A new name and logo:** Rust Browser is now Stark Browser, with a hawk as its logo. It installs over the old one and keeps your bookmarks and settings.
 - **A button for the small video window**, next to the shield while a video plays. The window also opens by itself when
   you leave the browser.
 - **Five buttons within reach of your thumb:** Home, Bookmarks, Search, Tabs and Menu. The menu can be arranged as you like.

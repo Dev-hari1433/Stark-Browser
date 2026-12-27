@@ -1,12 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="288" height="288" role="img" aria-label="Stark Browser">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="288" height="288" role="img" aria-label="Stark Browser">
   <defs>
-    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="40" y1="30" x2="70" y2="42"><stop stop-color="#FFA726"/><stop offset="1" stop-color="#FF6A33"/></linearGradient>
-    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="36" y1="46" x2="72" y2="62"><stop stop-color="#E8480F"/><stop offset="1" stop-color="#B02A05"/></linearGradient>
-    <linearGradient id="c" gradientUnits="userSpaceOnUse" x1="40" y1="66" x2="74" y2="78"><stop stop-color="#FF8A3D"/><stop offset="1" stop-color="#F4511E"/></linearGradient>
-    <radialGradient id="g" gradientUnits="userSpaceOnUse" cx="54" cy="56" r="46"><stop stop-color="#FF6A1F" stop-opacity=".4"/><stop offset="1" stop-color="#FF6A1F" stop-opacity="0"/></radialGradient>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="22" y1="22" x2="72" y2="80"><stop stop-color="#FFB52E"/><stop offset=".5" stop-color="#FF6A2B"/><stop offset="1" stop-color="#E8331A"/></linearGradient>
+    <radialGradient id="g"><stop stop-color="#FF6A1F" stop-opacity=".4"/><stop offset="1" stop-color="#FF6A1F" stop-opacity="0"/></radialGradient>
   </defs>
-  <circle cx="54" cy="54" r="36" fill="#171A2A"/><circle cx="54" cy="54" r="36" fill="url(#g)"/>
-  <path fill="url(#a)" d="M41.91,29.82L74.46,29.82L67.02,42.37L45.63,42.37L34.47,46.56z"/>
-  <path fill="url(#b)" d="M34.47,46.56L45.63,42.37L73.53,61.44L62.37,65.62z"/>
-  <path fill="url(#c)" d="M66.09,78.18L33.54,78.18L40.98,65.62L62.37,65.62L73.53,61.44z"/>
+  <circle cx="36" cy="36" r="36" fill="#171A2A"/><circle cx="36" cy="36" r="36" fill="url(#g)"/>
+  <g transform="translate(-4.56 -3.78) scale(.78)"><path fill="url(#a)" d="M20,30C34,18 56,18 68,29C64,35 64,42 66,48C61,49 58,53 58,59C58,67 63,74 70,81C50,81 36,72 31,59C36,61 41,61 45,60C34,55 26,47 23,40C29,43 35,44 40,43C31,40 24,36 20,30z"/><path fill="#fff" d="M68,29C76,32 83,40 84,53C78,48 72,47 66,48C64,42 64,35 68,29z"/><path fill="#12141F" d="M48,36L62,40C60,45 52,44 48,36z"/></g>
 </svg>

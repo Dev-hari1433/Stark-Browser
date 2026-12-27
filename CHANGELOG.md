@@ -7,7 +7,7 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 ## 0.8.0 - 2026-12-27
 
 ### Changed
-- Rust Browser is now called Stark Browser, with a new logo. It installs over the version before and keeps
+- Rust Browser is now called Stark Browser, with a hawk as its logo. It installs over the version before and keeps
   bookmarks, settings and downloads.
 
 ## 0.7.4 - 2026-12-27
