@@ -33,10 +33,13 @@ on:
       apk_run:
         description: Test the APKs of this earlier run instead of building them again (only for changed tests)
         type: string
+      update_from:
+        description: Only install the APK of `apk_run` over that of this older run, and open it
+        type: string
 
 concurrency:
   # Tests of an older APK may run beside those of the new one.
-  group: android-${{ github.ref }}-${{ inputs.apk_run }}
+  group: android-${{ github.ref }}-${{ inputs.apk_run }}-${{ inputs.update_from }}
   cancel-in-progress: true
 
 permissions:
@@ -50,6 +53,7 @@ env:
 jobs:
   rust:
     name: Rust checks
+    if: ${{ !inputs.update_from }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -71,6 +75,7 @@ jobs:
 
   apk:
     name: Release APK
+    if: ${{ !inputs.update_from }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -244,3 +249,56 @@ jobs:
           name: emulator-${{ matrix.api }}-${{ strategy.job-index }}
           path: results
           if-no-files-found: ignore
+
+  update:
+    name: Update (Android API ${{ matrix.api }}, from run ${{ inputs.update_from }})
+    if: ${{ inputs.update_from }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ABI: ${{ matrix.api == 34 && 'arm64-v8a' || 'x86_64' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.apis || '[34]') }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: old
+          run-id: ${{ inputs.update_from }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: apk
+          run-id: ${{ inputs.apk_run }}
+          github-token: ${{ github.token }}
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/update-test.sh $ABI
+      - name: Print the screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update > /dev/null
+          sudo apt-get install -y imagemagick > /dev/null
+          find results -name '*.png' | sort | while read -r file; do
+            echo "SHOT $(basename "$file") $(convert "$file" -resize 360x -quality 60 jpg:- | base64 -w0)"
+          done

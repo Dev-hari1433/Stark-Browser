@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Installs a release over an earlier one that was in use, as people do, and opens it from its icon.
+# Usage: update-test.sh <ABI>, with the APKs in old/ and apk/.
+set -uo pipefail
+
+app=dev.rustbrowser
+file=rust-browser-$1.apk
+mkdir -p results
+adb logcat -G 16M || true
+adb shell settings put global hide_error_dialogs 0
+sleep 30
+failed=0
+
+icon() { adb shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; }
+
+picture() { adb exec-out screencap -p > "results/$1.png" || true; }
+
+# The address bar is only there once the core, the engine and the first screen are.
+opens() {
+  for second in $(seq 3 3 60); do
+    sleep 2
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    if adb shell cat /sdcard/ui.xml 2> /dev/null | grep -q 'resource-id="address-bar"'; then
+      echo "OPENS $1 after about $second s"
+      picture "$1"
+      return
+    fi
+  done
+  echo "::error::$1: the browser does not open"
+  picture "$1"
+  adb shell cat /sdcard/ui.xml | grep -oE '(text|package)="[^"]+"' | sort -u | head -n 30
+  adb shell "dumpsys activity activities | grep -E 'ResumedActivity|mCurrentFocus'; ps -A | grep rustbrowser; dumpsys package $app | grep -E 'versionName|firstInstall|lastUpdate|stopped='"
+  # Where every thread of a browser that stands still is.
+  adb root > /dev/null 2>&1 && adb wait-for-device
+  adb shell "kill -3 \$(pidof $app)"; sleep 5
+  adb shell 'cat $(ls -t /data/anr/* | head -n 1)' | grep -A25 -E '^"(main|DefaultDispatcher|Gecko)' | head -n 250
+  failed=1
+}
+
+faults() {
+  echo "=== Faults of $1"
+  adb logcat -d | grep -E "RustBrowser|AndroidRuntime|FATAL|DEBUG  |Fatal signal|ActivityManager: (ANR|Process $app|Killing)|JavaScript Error|avc: +denied.*$app" | tail -n 60 | cut -c1-240
+  adb logcat -c
+}
+
+adb install --abi "$1" "old/$file"
+adb shell pm grant "$app" android.permission.POST_NOTIFICATIONS 2> /dev/null || true
+icon; opens "1-before-the-update"
+for page in https://example.com https://www.wikipedia.org; do
+  adb shell am start -a android.intent.action.VIEW -d "$page" -p "$app" > /dev/null; sleep 12
+done
+picture "2-in-use"
+faults "the version before"
+
+# As the installer does it: over the browser, which may still be running.
+adb install -r --abi "$1" "apk/$file"
+adb shell dumpsys package "$app" | grep -E 'versionName|primaryCpuAbi'
+icon; opens "3-after-the-update"
+faults "the first start"
+for start in 4 5; do
+  adb shell am force-stop "$app"; sleep 2
+  icon; opens "$start-again"
+done
+adb shell input keyevent HOME; sleep 3; adb shell am kill "$app"; sleep 2
+icon; opens "6-after-android-ended-it"
+adb reboot; adb wait-for-device; adb shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'; sleep 40
+adb shell input keyevent 82
+icon; opens "7-after-a-restart-of-the-phone"
+faults "the later starts"
+adb uninstall "$app"; adb install --abi "$1" "apk/$file"
+icon; opens "8-new"
+faults "a new installation"
+exit "$failed"
