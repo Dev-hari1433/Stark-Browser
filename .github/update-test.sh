@@ -20,6 +20,8 @@ opens() {
   for second in $(seq 3 3 60); do
     sleep 2
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    # A slow emulator complains about its own home screen, over whatever is open.
+    if adb shell cat /sdcard/ui.xml 2> /dev/null | grep -q "Launcher isn"; then adb shell am force-stop com.google.android.apps.nexuslauncher; fi
     if adb shell cat /sdcard/ui.xml 2> /dev/null | grep -q 'resource-id="address-bar"'; then
       echo "OPENS $1 after about $second s"
       picture "$1"
