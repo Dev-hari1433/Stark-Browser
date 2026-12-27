@@ -1,6 +1,6 @@
 //! Runs downloads: carries out what [`DownloadManager`] decides.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -14,7 +14,7 @@ use browser_engine::{EngineCommand, EngineHandle};
 use browser_net::download::{self, Event};
 use browser_net::{Transfer, Validator};
 use browser_storage::DownloadRecord;
-use http::header::{COOKIE, REFERER};
+use http::header::{COOKIE, REFERER, USER_AGENT};
 use http::{HeaderName, HeaderValue};
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc::WeakUnboundedSender, oneshot};
@@ -22,6 +22,7 @@ use tokio::task::JoinHandle;
 
 use crate::controller::Input;
 use crate::services::Services;
+use crate::types::DownloadInfo;
 
 /// Distinguishes the files of private downloads, which do not outlive the app.
 const PRIVATE_PREFIX: &str = "private-";
@@ -29,12 +30,19 @@ const PRIVATE_PREFIX: &str = "private-";
 #[derive(Debug)]
 pub(crate) enum Report {
     Event(Event),
+    /// Whether the server gives the file in pieces, which is faster than the answer that the
+    /// engine has.
+    Pieces(bool),
     Ended(Result<u64, String>),
 }
 
 pub(crate) struct Request {
     pub url: Url,
     pub file_name: Option<String>,
+    /// The user chose the name.
+    pub named: bool,
+    /// Android's address of the folder that the user chose.
+    pub folder: Option<String>,
     pub mime: Option<String>,
     /// The page with the link.
     pub page: Option<Url>,
@@ -43,12 +51,38 @@ pub(crate) struct Request {
     pub body: Option<Body>,
 }
 
+impl Request {
+    pub fn new(url: Url) -> Self {
+        Self {
+            url,
+            file_name: None,
+            named: false,
+            folder: None,
+            mime: None,
+            page: None,
+            private: false,
+            body: None,
+        }
+    }
+
+    pub fn suggested_name(&self) -> String {
+        let guess = || download::file_name(None, &self.url, self.mime.as_deref());
+        self.file_name.clone().unwrap_or_else(guess)
+    }
+}
+
 /// An answer that the engine keeps until it is told what to do with it.
 #[derive(Debug)]
 pub(crate) struct Body {
     pub id: u64,
     pub total: Option<u64>,
     pub tag: Option<String>,
+}
+
+impl Body {
+    fn validator(&self) -> Option<Validator> {
+        Validator::from_tag(self.tag.as_ref()?)
+    }
 }
 
 pub(crate) struct Downloads {
@@ -69,6 +103,8 @@ pub(crate) struct Downloads {
     /// Counts the starts of each download. What an earlier attempt still reports, such as that
     /// its connection was closed, says nothing about the one that runs now.
     attempts: HashMap<DownloadId, u64>,
+    /// Those that the server has given to the engine already.
+    proven: HashSet<DownloadId>,
 }
 
 impl Downloads {
@@ -94,13 +130,43 @@ impl Downloads {
             bodies: HashMap::new(),
             created_at: HashMap::new(),
             attempts: HashMap::new(),
+            proven: HashSet::new(),
         };
+        let parallel = downloads.services.config().parallel_downloads;
+        // Nothing waits yet that this could start.
+        let _ = downloads.manager.set_max_running(parallel as usize);
         downloads.restore();
         downloads
     }
 
     pub fn all(&self) -> &[Download] {
         self.manager.downloads()
+    }
+
+    pub fn infos(&self) -> Vec<DownloadInfo> {
+        let created_at = |id| self.created_at.get(&id).copied().unwrap_or_default();
+        self.all().iter().map(|it| DownloadInfo::new(it, created_at(it.id))).collect()
+    }
+
+    pub async fn set_parallel(&mut self, count: u32) {
+        let actions = self.manager.set_max_running(count as usize);
+        self.perform(actions).await;
+    }
+
+    /// For a file that is saved already, the caller has to do the same on the device.
+    pub fn rename(&mut self, id: DownloadId, name: &str) {
+        let Some(name) = download::chosen_name(name) else { return };
+        match self.manager.rename(id, name) {
+            Ok(()) => self.record(id),
+            Err(error) => tracing::debug!(%error, "could not rename a download"),
+        }
+    }
+
+    /// Lets go of a download that the user does not want after all.
+    pub fn refuse(&self, request: Request) {
+        if let Some(body) = request.body {
+            let _ = self.engine.send(EngineCommand::DropBody(body.id));
+        }
     }
 
     fn restore(&mut self) {
@@ -144,9 +210,7 @@ impl Downloads {
             let id = self.next_id - 1;
             (Some(DownloadId(id)), id.to_string())
         };
-        let file_name = request
-            .file_name
-            .unwrap_or_else(|| download::file_name(None, &request.url, request.mime.as_deref()));
+        let file_name = request.suggested_name();
         let referrer = request.page.and_then(|page| referrer(&page, &request.url));
         let (id, actions) = self
             .manager
@@ -154,6 +218,8 @@ impl Downloads {
                 id,
                 url: request.url,
                 file_name: file_name.clone(),
+                named: request.named,
+                folder: request.folder,
                 mime: request.mime,
                 part_path: self.directory.join(file),
                 private: request.private,
@@ -189,6 +255,7 @@ impl Downloads {
         self.referrers.remove(&id);
         self.created_at.remove(&id);
         self.attempts.remove(&id);
+        self.proven.remove(&id);
         if let Err(error) = self.services.storage.delete_download(id.0) {
             tracing::error!(%error, "could not delete a download");
         }
@@ -219,6 +286,18 @@ impl Downloads {
             self.bodies.remove(&id);
         }
         let actions = match report {
+            Report::Pieces(true) => {
+                if let Some(body) = self.bodies.remove(&id) {
+                    let _ = self.engine.send(EngineCommand::DropBody(body.id));
+                }
+                self.proven.insert(id);
+                self.fetch(id, attempt);
+                return;
+            }
+            Report::Pieces(false) => {
+                self.save_body(id, attempt);
+                return;
+            }
             Report::Event(Event::Progress { received, .. }) => {
                 // Not recorded: the size of the file tells after a restart.
                 if let Err(error) = self.manager.progress(id, received) {
@@ -287,9 +366,7 @@ impl Downloads {
                     }
                 }
                 Action::DeleteFile(path) => {
-                    if let Err(error) = fs::remove_file(path)
-                        && error.kind() != io::ErrorKind::NotFound
-                    {
+                    if let Err(error) = download::delete(&path) {
                         tracing::warn!(%error, "could not delete a download's file");
                     }
                 }
@@ -301,52 +378,92 @@ impl Downloads {
         let Some(download) = self.manager.get(id) else { return };
         let attempt = self.attempts.get(&id).map_or(1, |last| last + 1);
         self.attempts.insert(id, attempt);
+        let Some(body) = self.bodies.get(&id) else { return self.fetch(id, attempt) };
+        let is_large = body.total.is_some_and(download::is_large);
+        if !is_large || !matches!(download.url.scheme(), "http" | "https") {
+            return self.save_body(id, attempt);
+        }
+        // The answer of the engine waits meanwhile, in case the server refuses.
+        let (total, validator) = (body.total.unwrap_or_default(), body.validator());
+        let (report, transfer) = (self.reporter(id, attempt), self.transfer(download, validator));
+        let client = self.services.client.clone();
+        let task = self.network.spawn(async move {
+            let transfer = transfer.await;
+            report(Report::Pieces(download::comes_in_pieces(&client, &transfer, total).await));
+        });
+        self.tasks.insert(id, task);
+    }
+
+    fn reporter(&self, id: DownloadId, attempt: u64) -> impl Fn(Report) + Send + 'static {
         let inputs = self.inputs.clone();
-        let report = move |report| {
+        move |report| {
             if let Some(inputs) = inputs.upgrade() {
                 let _ = inputs.send(Input::Download(id, attempt, report));
             }
-        };
-        if let Some(body) = self.bodies.get(&id) {
-            let response = DownloadResponse {
-                file_name: None,
-                mime: None,
-                received: 0,
-                total: body.total,
-                validator: body
-                    .tag
-                    .as_ref()
-                    .and_then(|tag| serde_json::to_string(&Validator::from_tag(tag)?).ok()),
-            };
-            let (body, path) = (body.id, download.part_path.to_string_lossy().into_owned());
-            if let Err(error) = self.manager.responded(id, response) {
-                tracing::debug!(%error, "could not start with the answer of the engine");
-            }
-            let reply = Box::new(move |result: Result<u64, browser_engine::EngineError>| {
-                report(Report::Ended(result.map_err(|error| error.to_string())));
-            });
-            let _ = self.engine.send(EngineCommand::SaveBody { body, path, reply });
-            return;
         }
-        let mut transfer = Transfer {
-            url: download.url.clone(),
-            headers: Vec::new(),
-            part: download.part_path.clone(),
-            validator: download
-                .validator
-                .as_deref()
-                .and_then(|validator| serde_json::from_str::<Validator>(validator).ok()),
+    }
+
+    /// Lets the engine write the answer that it has.
+    fn save_body(&mut self, id: DownloadId, attempt: u64) {
+        let (Some(download), Some(body)) = (self.manager.get(id), self.bodies.get(&id)) else {
+            return;
         };
-        transfer.headers.extend(self.referrers.get(&id).map(|value| (REFERER, value.clone())));
-        let private = download.private;
-        let (client, engine) = (self.services.client.clone(), self.engine.clone());
+        let response = DownloadResponse {
+            file_name: None,
+            mime: None,
+            received: 0,
+            total: body.total,
+            validator: body.validator().and_then(|it| serde_json::to_string(&it).ok()),
+        };
+        let (body, path) = (body.id, download.part_path.to_string_lossy().into_owned());
+        if let Err(error) = self.manager.responded(id, response) {
+            tracing::debug!(%error, "could not start with the answer of the engine");
+        }
+        let report = self.reporter(id, attempt);
+        let reply = Box::new(move |result: Result<u64, browser_engine::EngineError>| {
+            report(Report::Ended(result.map_err(|error| error.to_string())));
+        });
+        let _ = self.engine.send(EngineCommand::SaveBody { body, path, reply });
+    }
+
+    /// Asks the server for the file, or for what is missing of it.
+    fn fetch(&mut self, id: DownloadId, attempt: u64) {
+        let Some(download) = self.manager.get(id) else { return };
+        let validator = download
+            .validator
+            .as_deref()
+            .and_then(|validator| serde_json::from_str::<Validator>(validator).ok());
+        let (report, transfer) = (self.reporter(id, attempt), self.transfer(download, validator));
+        let client = self.services.client.clone();
         let task = self.network.spawn(async move {
-            transfer.headers.extend(cookies(&engine, transfer.url.clone(), private).await);
+            let transfer = transfer.await;
             let result =
                 download::fetch(&client, &transfer, |event| report(Report::Event(event))).await;
             report(Report::Ended(result.map_err(|error| error.to_string())));
         });
         self.tasks.insert(id, task);
+    }
+
+    /// The same request as the engine would send.
+    fn transfer(
+        &self,
+        download: &Download,
+        validator: Option<Validator>,
+    ) -> impl Future<Output = Transfer> + Send + 'static {
+        let referrer = self.referrers.get(&download.id).map(|value| (REFERER, value.clone()));
+        let name = self.services.user_agent.get().map(|value| (USER_AGENT, value.clone()));
+        let mut transfer = Transfer {
+            url: download.url.clone(),
+            headers: referrer.into_iter().chain(name).collect(),
+            part: download.part_path.clone(),
+            validator,
+            proven: self.proven.contains(&download.id),
+        };
+        let (engine, private) = (self.engine.clone(), download.private);
+        async move {
+            transfer.headers.extend(cookies(&engine, transfer.url.clone(), private).await);
+            transfer
+        }
     }
 
     fn record(&self, id: DownloadId) {
@@ -420,6 +537,7 @@ fn to_record(download: &Download, created_at: i64) -> DownloadRecord {
         validator: download.validator.clone(),
         part_path: download.part_path.to_string_lossy().into_owned(),
         public_uri: download.public_uri.clone(),
+        folder: download.folder.clone(),
         created_at,
     }
 }
@@ -429,7 +547,7 @@ fn from_record(record: DownloadRecord) -> Option<Download> {
     let part_path = PathBuf::from(record.part_path);
     let received = match state {
         DownloadState::Saved => record.received,
-        _ => fs::metadata(&part_path).map_or(0, |file| file.len()),
+        _ => download::stored(&part_path).unwrap_or(0),
     };
     Some(Download {
         id: DownloadId(record.id),
@@ -442,6 +560,7 @@ fn from_record(record: DownloadRecord) -> Option<Download> {
         error: None,
         part_path,
         public_uri: record.public_uri,
+        folder: record.folder,
         private: false,
         validator: record.validator,
     })
@@ -451,7 +570,7 @@ fn from_record(record: DownloadRecord) -> Option<Download> {
 fn delete_strays(directory: &Path, downloads: &[Download]) -> io::Result<()> {
     for entry in fs::read_dir(directory)? {
         let path = entry?.path();
-        if !downloads.iter().any(|download| download.part_path == path) {
+        if !downloads.iter().any(|download| download::belongs_to(&path, &download.part_path)) {
             fs::remove_file(path)?;
         }
     }

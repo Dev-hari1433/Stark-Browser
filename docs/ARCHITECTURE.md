@@ -36,7 +36,7 @@ without an answer, nothing is asked for 30 seconds, and the user is told.
 
 | Layer | Where | What |
 |---|---|---|
-| Network | `browser-net`, asked by `background.js` | Nine lists that are updated; eight come with the app. Standard spares what is needed by pages; Aggressive also blocks first-party ads and hides more |
+| Network | `browser-net`, asked by `background.js` | Eleven lists that are updated; ten come with the app. Standard spares what is needed by pages; Aggressive also blocks first-party ads and hides more |
 | Scripts | `extension/youtube/ads.js`, in YouTube's own world before its scripts | Takes the ads out of the answers that describe a video, passes what still gets through, removes the complaint about ad blockers |
 | Looks | Rules of the lists, `extension/youtube/*.css` | Hides empty places, and on request Shorts, promoted videos, members-only videos and Playables |
 
@@ -52,7 +52,8 @@ time saved are estimates from the number of requests.
   move. `PageTouches` asks GeckoView what a touch meant to the page before it scrolls the bars,
   reloads or turns the page.
 - `PageMedia` follows what a page plays. `MediaControls` shows it to Android as a media session, and
-  `MediaService` keeps it alive in the background. `VideoWindow` makes the small window.
+  `MediaService` keeps it alive in the background. `VideoWindow` makes the small window, and
+  `extension/youtube/playing.js` keeps YouTube from pausing when the browser is left.
 
 ## Every load ends
 

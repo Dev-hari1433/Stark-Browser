@@ -29,25 +29,41 @@ class VideoTest : FeatureTest() {
                  navigator.mediaSession.setActionHandler('nexttrack', () => say('next one'));
                  film.onplay = () => say('plays');
                  film.onpause = () => say('rests');
+                 film.onseeked = () => { if (film.paused) say('moved') };
                  // Shows that time goes on, whoever looks.
                  let seconds = 0;
                  film.ontimeupdate = () => {
                    const second = Math.floor(Date.now() / 1000);
                    if (!film.paused && second != seconds) { seconds = second; fetch('/tick') }
                  };
+                 // Whether the video is all that there is to see.
+                 let covers = false;
+                 setInterval(() => {
+                   const { left, top, width, height } = film.getBoundingClientRect();
+                   const all = !document.fullscreenElement && !left && !top && Math.abs(width - innerWidth) < 2 && Math.abs(height - innerHeight) < 2
+                     && document.elementFromPoint(innerWidth / 2, innerHeight - 2) === film;
+                   if (all != covers) say((covers = all) ? 'covers the page' : 'part of the page');
+                 }, 300);
+                 // What a site like YouTube could notice.
+                 document.addEventListener('visibilitychange', () => fetch('/noticed-hidden'));
+                 addEventListener('blur', () => fetch('/noticed-blur'));
+                 addEventListener('resize', () => fetch('/noticed-size'));
                  document.onfullscreenchange = () => say(document.fullscreenElement ? 'full' : 'normal');
                </script>""",
         )
-        site.on("/tick") { Answer("") }
+        for (path in listOf("/tick") + NOTICES) site.on(path) { Answer("") }
         open("/film", "Film")
     }
 
     private fun play() {
         app.tapInPage("Play it")
         // It plays on without an answer to the question about notifications as well.
-        app.allowInAndroid(3_000)
+        app.allowControls()
         app.waitUntil("Android plays sound of the app") { app.isPlayingSound() }
     }
+
+    /** For `youtube/playing.js`, which has to hide all of it from YouTube. */
+    private fun logNotices(moment: String) = Log.i("E2E", "NOTICED $moment: ${NOTICES.associateWith(site::hits)}")
 
     private fun assertItGoesOn(why: String) {
         val before = site.hits("/tick")
@@ -64,6 +80,7 @@ class VideoTest : FeatureTest() {
         assertTrue("the notification", "The lighthouse" in app.shell("dumpsys notification --noredact"))
         app.device.pressHome()
         SystemClock.sleep(3_000)
+        logNotices("behind other apps")
         assertItGoesOn("it plays while the app is away")
 
         // The buttons of the lock screen and of headphones.
@@ -85,10 +102,8 @@ class VideoTest : FeatureTest() {
         // Without it, the phone is quiet as soon as the app is left.
         app.shell("am start -n $APP/.MainActivity")
         app.openSettings()
-        app.tapInList("Play videos in the background")
-        SystemClock.sleep(1_000)
-        app.back()
-        app.see(App.address)
+        app.setting("Play videos in the background")
+        app.leaveSettings()
         assertItGoesOn("the setting is about the background only")
         app.device.pressHome()
         app.waitUntil("it is silent") { !app.isPlayingSound() }
@@ -115,6 +130,45 @@ class VideoTest : FeatureTest() {
         assertItGoesOn("it plays in the small window")
         SystemClock.sleep(1_500)
         app.screenshot("picture-in-picture")
+
+        // Another theme or size of the letters leaves it alone.
+        val pid = app.pid()
+        try {
+            app.shell("cmd uimode night no")
+            app.shell("settings put system font_scale 1.15")
+            SystemClock.sleep(3_000)
+            assertTrue("it is still small", isSmallWindow())
+            assertItGoesOn("it plays with another theme")
+        } finally {
+            app.shell("cmd uimode night yes")
+            app.shell("settings put system font_scale 1.0")
+        }
+        assertEquals(pid, app.pid())
+
+        // Its own buttons, which come with a touch and go again.
+        fun inWindow(name: String) = app.waitUntil("the window has \"$name\"") {
+            app.find(By.desc(name), 1_000)?.let {
+                runCatching { it.click() }.isSuccess
+            } ?: run {
+                app.find(By.pkg(APP), 1_000)?.let { runCatching { it.visibleCenter.let { at -> app.device.click(at.x, at.y) } } }
+                false
+            }
+        }
+        // They go after a moment, and a tap at that time does nothing.
+        fun press(name: String, word: String) {
+            site.forget()
+            app.waitUntil("\"$name\" works") {
+                if (!site.heard(word)) inWindow(name)
+                runCatching { site.waitForWords(word, 5_000) }.isSuccess
+            }
+        }
+        press("Pause", "rests")
+        app.waitUntil("it is silent") { !app.isPlayingSound() }
+        app.screenshot("picture-in-picture-paused")
+        press("Forward 10 seconds", "moved")
+        press("Back 10 seconds", "moved")
+        press("Play", "plays")
+        assertItGoesOn("it plays again in the small window")
         app.shell("am start -n $APP/.MainActivity")
         app.waitUntil("it is large again") { !isSmallWindow() }
         assertItGoesOn("it plays in the large window")
@@ -133,6 +187,85 @@ class VideoTest : FeatureTest() {
         app.waitUntil("nothing plays any more") { !app.isPlayingSound() }
         app.waitUntil("the controls are gone") { app.mediaState() == null }
         Log.i("E2E", "RESULT video: full screen, small window and back")
+    }
+
+    /** The button next to the address, as in other browsers. The app does not have to be left for it. */
+    @Test
+    fun aButtonOpensTheSmallWindow() {
+        assertEquals("nothing to show yet", null, app.find(By.desc(SMALL_WINDOW), 1_000))
+        play()
+        app.see(By.desc(SMALL_WINDOW))
+        app.screenshot("small-window-button")
+        app.tap(By.desc(SMALL_WINDOW))
+        app.waitUntil("it is a small window") { isSmallWindow() }
+        assertItGoesOn("it plays in the small window")
+        site.waitForWords("covers the page")
+        app.shell("am start -n $APP/.MainActivity")
+        app.waitUntil("it is large again") { !isSmallWindow() }
+        site.waitForWords("part of the page")
+    }
+
+    /** As most videos are watched: in the page, with other things around them. */
+    @Test
+    fun aVideoInThePageBecomesASmallWindow() {
+        play()
+        app.screenshot("video-in-page")
+        app.device.pressHome()
+        app.waitUntil("it is a small window") { isSmallWindow() }
+        assertItGoesOn("it plays in the small window")
+        SystemClock.sleep(1_500)
+        app.screenshot("picture-in-picture-from-page")
+        site.waitForWords("covers the page")
+        logNotices("in the small window")
+
+        app.shell("am start -n $APP/.MainActivity")
+        app.waitUntil("it is large again") { !isSmallWindow() }
+        site.waitForWords("part of the page")
+        app.see(App.address)
+        app.seeInPage("Film")
+        assertItGoesOn("it plays in the page again")
+
+        // One that rests stays where it is.
+        site.forget()
+        app.shell("cmd media_session dispatch pause")
+        site.waitForWords("rests")
+        app.waitUntil("it is silent") { !app.isPlayingSound() }
+        app.device.pressHome()
+        SystemClock.sleep(3_000)
+        assertFalse("nothing to see in a window", isSmallWindow())
+    }
+
+    /** The player of another site, as most sites have it, and on a page that was left before. */
+    @Test
+    fun aVideoInAFrameBecomesASmallWindow() {
+        site.page(
+            "/theater", "Theater", "#fff",
+            """<h1>Theater</h1><iframe id=stage src='/film' style='width:100%;height:560px;border:0'></iframe>
+               <script>
+                 let fills = false;
+                 setInterval(() => {
+                   const { left, top, width, height } = stage.getBoundingClientRect();
+                   const all = !left && !top && Math.abs(width - innerWidth) < 2 && Math.abs(height - innerHeight) < 2;
+                   if (all != fills) say((fills = all) ? 'the frame fills it' : 'the frame is as before');
+                 }, 300);
+               </script>""",
+        )
+        site.page("/hall", "Hall")
+        open("/theater", "Theater")
+        open("/hall", "Hall")
+        app.back()
+        app.seeInPage("Theater")
+        play()
+        app.device.pressHome()
+        app.waitUntil("it is a small window") { isSmallWindow() }
+        site.waitForWords("the frame fills it")
+        assertItGoesOn("it plays in the small window")
+        SystemClock.sleep(1_500)
+        app.screenshot("picture-in-picture-from-frame")
+        app.shell("am start -n $APP/.MainActivity")
+        app.waitUntil("it is large again") { !isSmallWindow() }
+        site.waitForWords("the frame is as before")
+        app.seeInPage("Theater")
     }
 
     /** What someone watches there is nobody else's business. */
@@ -158,5 +291,7 @@ class VideoTest : FeatureTest() {
         /** Newer versions of Android write the names, older ones the numbers. */
         val PLAYING = listOf("PLAYING", "3")
         val PAUSED = listOf("PAUSED", "2")
+        const val SMALL_WINDOW = "Play in a small window"
+        val NOTICES = listOf("/noticed-hidden", "/noticed-blur", "/noticed-size")
     }
 }

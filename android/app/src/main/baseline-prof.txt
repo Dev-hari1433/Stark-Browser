@@ -1,0 +1,9 @@
+# What Android compiles when the app is installed, instead of running it slowly the first times.
+# Compose brings rules of its own.
+Ldev/rustbrowser/**;
+HSPLdev/rustbrowser/**->**(**)**
+Lorg/mozilla/geckoview/**;
+HSPLorg/mozilla/geckoview/**->**(**)**
+HSPLorg/mozilla/gecko/**->**(**)**
+HSPLcom/sun/jna/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**

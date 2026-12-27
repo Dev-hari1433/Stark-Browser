@@ -1,11 +1,15 @@
-<!-- For themed icons: one color, so the arrow is cut out of the shield. -->
+<!-- For themed icons, in one color. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M54,24L78,33V55C78,68 67,78.5 54,84C41,78.5 30,68 30,55V33zM54,36L41,65L54,59L67,65z" />
+    <group
+        android:scaleX="0.78"
+        android:scaleY="0.78"
+        android:translateX="13.44"
+        android:translateY="14.22">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M20,30C34,18 56,18 68,29C64,35 64,42 66,48C61,49 58,53 58,59C58,67 63,74 70,81C50,81 36,72 31,59C36,61 41,61 45,60C34,55 26,47 23,40C29,43 35,44 40,43C31,40 24,36 20,30zM48,36L62,40C60,45 52,44 48,36z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M71.5,30.8C78,34.5 83,41.5 84,53C79.5,49.2 74.8,47.6 69.4,47.7C67.8,42 68,36 71.5,30.8z" />
+    </group>
 </vector>

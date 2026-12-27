@@ -24,6 +24,10 @@ val rustTarget = when (abi) {
 fun secret(name: String): String? =
     providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull?.takeIf(String::isNotBlank)
 
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
 android {
     namespace = "dev.rustbrowser"
     compileSdk {
@@ -35,8 +39,8 @@ android {
         applicationId = "dev.rustbrowser"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 12
+        versionName = "0.8.0"
         ndk { abiFilters += abi }
         buildConfigField("String", "GECKOVIEW_VERSION", "\"${libs.versions.geckoview.get()}\"")
         // Error reports name it, so that they lead to the exact source.
@@ -106,6 +110,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(if (abi == "arm64-v8a") libs.geckoview.arm64 else libs.geckoview.x64)
     implementation(libs.jna) { artifact { type = "aar" } }
+    implementation(libs.zxing.core)
 
     testImplementation(libs.coroutines.test)
     testImplementation(libs.junit)

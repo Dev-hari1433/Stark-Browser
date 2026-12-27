@@ -23,6 +23,8 @@ class Answer(
     val headers: List<String> = emptyList(),
     /** Sends the body this slowly. 0 is as fast as possible. */
     val bytesPerSecond: Int = 0,
+    /** The same, for a speed that changes on the way. */
+    val speed: () -> Int = { bytesPerSecond },
 ) {
     constructor(html: String, status: String = "200 OK", headers: List<String> = emptyList()) :
         this(html.toByteArray(), status = status, headers = headers)
@@ -154,23 +156,26 @@ class TestSite : Closeable {
 
     private fun write(output: OutputStream, request: Request, answer: Answer) {
         val size = answer.body.size
-        val from = request.headers["range"]?.let { Regex("bytes=(\\d+)-").find(it) }?.groupValues?.get(1)?.toInt()?.coerceAtMost(size) ?: 0
-        val status = if (from > 0) "206 Partial Content" else answer.status
+        val range = request.headers["range"]?.let { Regex("bytes=(\\d+)-(\\d*)").find(it) }?.groupValues
+        val from = range?.get(1)?.toInt()?.coerceAtMost(size) ?: 0
+        val end = range?.get(2)?.toIntOrNull()?.let { minOf(it + 1, size) } ?: size
+        val isPart = from > 0 || end < size
+        val status = if (isPart) "206 Partial Content" else answer.status
         val headers = listOf(
-            "Content-Type: ${answer.type}", "Content-Length: ${size - from}", "Accept-Ranges: bytes",
+            "Content-Type: ${answer.type}", "Content-Length: ${end - from}", "Accept-Ranges: bytes",
             "Cache-Control: no-store", "Connection: close",
-        ) + answer.headers + if (from > 0) listOf("Content-Range: bytes $from-${size - 1}/$size") else emptyList()
+        ) + answer.headers + if (isPart) listOf("Content-Range: bytes $from-${end - 1}/$size") else emptyList()
         output.write(("HTTP/1.1 $status\r\n" + headers.joinToString("") { "$it\r\n" } + "\r\n").toByteArray())
         if (request.method == "HEAD") return
-        if (answer.bytesPerSecond == 0) {
-            output.write(answer.body, from, size - from)
-        } else {
-            val step = answer.bytesPerSecond / 5
-            for (start in from until size step step) {
-                output.write(answer.body, start, minOf(step, size - start))
-                output.flush()
-                SystemClock.sleep(200)
-            }
+        var start = from
+        while (start < end) {
+            val speed = answer.speed()
+            val step = if (speed == 0) end - start else minOf(speed / 5, end - start)
+            output.write(answer.body, start, step)
+            start += step
+            if (speed == 0) continue
+            output.flush()
+            SystemClock.sleep(200)
         }
         output.flush()
     }

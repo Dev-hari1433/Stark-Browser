@@ -61,7 +61,17 @@ pub fn tls_config(
 }
 
 #[derive(Clone)]
-pub struct HttpClient(Client<HttpsConnector<HttpConnector<Lookup>>, Empty<Bytes>>);
+pub struct HttpClient {
+    client: Client<Connector, Empty<Bytes>>,
+    connector: Connector,
+}
+
+type Connector = HttpsConnector<HttpConnector<Lookup>>;
+
+/// How much may be on its way over HTTP/2, for one file and for a whole connection. With the
+/// usual 64 KB a far away server spends its time waiting.
+const STREAM_WINDOW: u32 = 8 * 1024 * 1024;
+const CONNECTION_WINDOW: u32 = 16 * 1024 * 1024;
 
 impl HttpClient {
     pub(crate) fn new(connector: HttpConnector<Lookup>, tls: Arc<rustls::ClientConfig>) -> Self {
@@ -71,7 +81,20 @@ impl HttpClient {
             .enable_http1()
             .enable_http2()
             .wrap_connector(connector);
-        Self(Client::builder(TokioExecutor::new()).build(connector))
+        Self::with_connector(connector)
+    }
+
+    fn with_connector(connector: Connector) -> Self {
+        let client = Client::builder(TokioExecutor::new())
+            .http2_initial_stream_window_size(STREAM_WINDOW)
+            .http2_initial_connection_window_size(CONNECTION_WINDOW)
+            .build(connector.clone());
+        Self { client, connector }
+    }
+
+    /// The same without the connections that this one has open.
+    pub(crate) fn separate(&self) -> Self {
+        Self::with_connector(self.connector.clone())
     }
 
     pub fn with_resolver(resolver: Resolver, tls: Arc<rustls::ClientConfig>) -> Self {
@@ -102,7 +125,7 @@ impl HttpClient {
             *request.method_mut() = Method::GET;
             *request.uri_mut() = uri;
             *request.headers_mut() = headers.clone();
-            let response = self.0.request(request).await.map_err(|error| describe(&error))?;
+            let response = self.client.request(request).await.map_err(|error| describe(&error))?;
             if !matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
                 return Ok((url, response));
             }

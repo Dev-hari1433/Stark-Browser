@@ -15,10 +15,13 @@ const source = (name) =>
 function background(app) {
   const listeners = {};
   const event = (name) => ({
-    addListener(listener, filter, extra) { (listeners[name] ??= []).push({ listener, extra }); },
+    addListener(listener, filter, extra) { (listeners[name] ??= []).push({ listener, filter, extra }); },
+    removeListener(listener) { listeners[name] = listeners[name].filter((it) => it.listener !== listener); },
   });
   const registered = new Map();
   const sent = [];
+  /** Scripts that run before those of a page. */
+  const early = [];
   let changes = 0;
   let deliver;
   const tell = async (message) => {
@@ -44,22 +47,45 @@ function background(app) {
         .map((name) => [name, event(name)]),
     ),
     tabs: { onRemoved: event("removed") },
+    contentScripts: {
+      async register(script) {
+        early.push(script);
+        return { unregister() { early.splice(early.indexOf(script), 1); } };
+      },
+    },
     scripting: {
       async unregisterContentScripts() { changes++; registered.clear(); },
       async registerContentScripts(scripts) { scripts.forEach((script) => registered.set(script.id, script)); },
     },
     dns: { resolve: async (host) => ({ canonicalName: host === "metrics.news.example" ? "tracker.example" : host }) },
   };
-  vm.runInNewContext(source("background.js"), { browser, console, setTimeout, clearTimeout, queueMicrotask, URL });
-  const blocking = (name) => listeners[name].find(({ extra }) => extra?.includes("blocking")).listener;
+  // Those for a quiet time later must not keep the tests waiting.
+  const timer = (action, millis, ...more) => {
+    const started = setTimeout(action, millis, ...more);
+    if (millis >= 30000) started.unref();
+    return started;
+  };
+  vm.runInNewContext(source("background.js"), { browser, console, setTimeout: timer, clearTimeout, queueMicrotask, URL });
+  /** What the engine does with the listeners that may change a request. The first change counts. */
+  const blocking = (name) => async (details) => {
+    for (const { listener, filter, extra } of [...listeners[name]]) {
+      if (!extra?.includes("blocking") || (filter.types && !filter.types.includes(details.type))) continue;
+      const change = await listener(details);
+      if (Object.keys(change).length) return change;
+    }
+    return {};
+  };
   return {
     sent,
+    early,
     registered,
     before: blocking("onBeforeRequest"),
     received: blocking("onHeadersReceived"),
     tell,
     push: (rules) => tell({ type: "rules", rules }),
     changes: () => changes,
+    listening: (name, type) =>
+      listeners[name].filter(({ filter, extra }) => extra?.includes("blocking") && (!filter.types || filter.types.includes(type))).length,
   };
 }
 
@@ -70,7 +96,7 @@ const request = (url, more = {}) => ({
 });
 const later = (millis, value) => new Promise((resolve) => setTimeout(resolve, millis, value));
 const plain = (value) => JSON.parse(JSON.stringify(value));
-const NOTHING = { uncloak: false, scriptless: [], ads: [], shorts: [], promoted: [], members: [] };
+const NOTHING = { uncloak: false, scriptless: [], allScriptless: false, scripted: [], ads: [], shorts: [], promoted: [], members: [] };
 
 test("a request does what the app says", async () => {
   const extension = background(async ({ url }) => (url.includes("ads") ? { cancel: true } : {}));
@@ -86,6 +112,58 @@ test("a request waits 50 ms and no longer, and a late answer still stops it", as
   const waited = performance.now() - start;
   assert.ok(waited >= 45 && waited < 74, `waited ${waited} ms`);
   assert.deepEqual(plain(await extension.received(late)), { cancel: true });
+});
+
+test("answers of servers are only listened to after a request went on without a verdict", async () => {
+  // Without a timer, so that even a busy computer has this answer before the wait is over.
+  const extension = background(async ({ url }) => (url.includes("ads") ? later(75, {}) : {}));
+  await extension.before(request("https://cdn.example/x.js"));
+  assert.equal(extension.listening("onHeadersReceived", "script"), 0);
+  assert.equal(extension.listening("onHeadersReceived", "main_frame"), 1);
+  await extension.before(request("https://ads.example/x.js"));
+  await extension.before(request("https://ads.example/y.js"));
+  assert.equal(extension.listening("onHeadersReceived", "script"), 1);
+});
+
+test("what YouTube cannot work without never waits, and nothing else gets through with it", async () => {
+  const extension = background(async () => ({ cancel: true }));
+  const isBlocked = async (url, more) => {
+    const before = extension.sent.length;
+    const { cancel = false } = await extension.before(request(url, more));
+    assert.equal(extension.sent.length > before, cancel, `${url}: asked`);
+    return cancel;
+  };
+  for (const url of [
+    "https://rr1---sn-4g5e.googlevideo.com/videoplayback?expire=1", "https://i.ytimg.com/vi/x/hq.jpg",
+    "https://m.youtube.com/youtubei/v1/player?key=1", "https://www.youtube.com/youtubei/v1/get_watch", "https://www.youtube.com/s/player/base.js",
+  ]) assert.equal(await isBlocked(url), false, url);
+  for (const url of [
+    "https://m.youtube.com/youtubei/v1/log_event?x=1", "https://www.youtube.com/pagead/id", "https://redirector.googlevideo.com/ad",
+    "https://ytimg.com.evil.example/x", "https://evilytimg.com/x", "https://evil.example/?https://i.ytimg.com/", "http://i.ytimg.com/x.jpg",
+  ]) assert.equal(await isBlocked(url), true, url);
+  assert.equal(await isBlocked("https://www.youtube.com/s/x", { type: "main_frame" }), true, "whole pages are always judged");
+});
+
+test("what the lists want to run in a page is there before the page", async () => {
+  let code = "first()";
+  const extension = background(async ({ type, url }) => type === "scripts" ? (url.includes("news") ? code : "") : {});
+  const visit = (url, type = "main_frame") => extension.before(request(url, { type }));
+  await visit("https://news.example/a");
+  await visit("https://news.example/b");
+  await visit("https://plain.example/", "sub_frame");
+  assert.equal(extension.early.length, 1);
+  assert.deepEqual(plain(extension.early[0].js), [{ code: "first()" }]);
+  assert.deepEqual(plain(extension.early[0].matches), ["*://news.example/*"]);
+  assert.equal(extension.early[0].world, "MAIN");
+  code = "second()";
+  await visit("https://news.example/a");
+  assert.deepEqual(plain(extension.early.map(({ js }) => js[0].code)), ["second()"]);
+  code = "";
+  await visit("https://news.example/a");
+  assert.equal(extension.early.length, 0, "the shields are down");
+  assert.equal(extension.sent.filter(({ type }) => type === "scripts").length, 5);
+  await extension.before(request("https://news.example/x.js"));
+  assert.equal(extension.sent.filter(({ type }) => type === "scripts").length, 5, "only pages need them");
 });
 
 test("an answer that is very late still stops it before the page gets anything", async () => {
@@ -125,6 +203,17 @@ test("scripts can be forbidden on one site, with the frames in it", async () => 
   assert.equal(await policy({ url: "https://news.example/x.js" }), undefined);
 });
 
+test("scripts can be forbidden everywhere but on one site", async () => {
+  const extension = background(async () => ({}));
+  await extension.push({ ...NOTHING, allScriptless: true, scripted: ["news.example"] });
+  const isForbidden = async (url) => {
+    const { responseHeaders } = await extension.received(request(url, { type: "main_frame" }));
+    return Boolean(responseHeaders);
+  };
+  assert.equal(await isForbidden("https://www.news.example/"), false);
+  assert.equal(await isForbidden("https://other.example/"), true);
+});
+
 test("names of the page's own site are looked up only for strict blocking", async () => {
   const asked = [];
   const extension = background(async (message) => { asked.push(message.canonical); return {}; });
@@ -151,6 +240,8 @@ test("the console is listened to only with the developer tools, and nothing is r
 
 test("the scripts for YouTube follow the settings", async () => {
   const extension = background(async () => ({}));
+  await extension.push({ ...NOTHING, playing: ["m.youtube.com"] });
+  assert.deepEqual([...extension.registered.keys()], ["youtube-playing"]);
   await extension.push({ ...NOTHING, ads: ["m.youtube.com"], shorts: ["m.youtube.com"] });
   assert.deepEqual([...extension.registered.keys()], ["youtube-ads", "youtube-shorts"]);
   const ads = plain(extension.registered.get("youtube-ads"));
@@ -172,12 +263,13 @@ async function iconOf(links) {
   }));
   const element = { id: "", classList: [], querySelectorAll: () => [] };
   vm.runInNewContext(source("content.js"), {
-    window, URL, setTimeout, console,
+    window, URL, setTimeout, requestIdleCallback: (action) => setTimeout(action, 0), performance, console, addEventListener() {},
     location: { href: "https://news.example/today" },
     MutationObserver: class { observe() {} },
-    document: { readyState: "complete", documentElement: element, querySelectorAll: () => elements },
+    document: { addEventListener() {}, readyState: "complete", documentElement: element, querySelectorAll: (what) => what === "p" ? [] : elements },
     browser: {
       runtime: {
+        onMessage: { addListener() {} },
         connectNative: () => ({ onMessage: { addListener() {} }, postMessage() {} }),
         sendMessage: async (message) => { sent.push(message); },
       },
@@ -197,12 +289,285 @@ test("the app hears of the icon that looks best on a tile", async () => {
   assert.equal(await iconOf([icon("data:image/png,x")]), "https://news.example/favicon.ico");
 });
 
+/** Whether the script finds an article in a page with paragraphs of these lengths. */
+async function findsArticle(lengths, pathname = "/story", closest = null) {
+  const sent = [];
+  const window = {};
+  window.top = window;
+  const paragraphs = lengths.map((length) => ({ textContent: "x".repeat(length), closest: () => closest, getClientRects: () => [{}] }));
+  const element = { id: "", classList: [], querySelectorAll: () => [] };
+  let hear;
+  vm.runInNewContext(source("content.js"), {
+    window, URL, setTimeout, requestIdleCallback: (action) => setTimeout(action, 0), performance, console, addEventListener() {},
+    location: { href: `https://news.example${pathname}`, pathname },
+    MutationObserver: class { observe() {} },
+    document: { addEventListener() {}, readyState: "complete", documentElement: element, querySelectorAll: (what) => what === "p" ? paragraphs : [] },
+    browser: {
+      runtime: {
+        onMessage: { addListener() {} },
+        connectNative: () => ({ onMessage: { addListener(listener) { hear = listener; } }, postMessage: (message) => sent.push(message) }),
+        sendMessage: async () => {},
+      },
+    },
+  });
+  hear({ type: "welcome" });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return sent.some(({ type, url }) => type === "article" && url === `https://news.example${pathname}`);
+}
+
+test("the reader mode is offered for articles only", async () => {
+  assert.equal(await findsArticle([500, 600, 700, 800]), true);
+  assert.equal(await findsArticle([500, 600]), false);
+  assert.equal(await findsArticle(Array(100).fill(60)), false, "many short texts are a list");
+  assert.equal(await findsArticle([500, 600, 700, 800], "/"), false, "a first page only leads to articles");
+  assert.equal(await findsArticle([500, 600, 700, 800], "/story", {}), false, "not in what surrounds the article");
+});
+
+test("skipping moves the video that fills the screen, and stays inside of it", async () => {
+  const listeners = [];
+  const video = (at, duration, paused) => ({ readyState: 4, currentTime: at, duration, paused });
+  const [clip, film, live] = [video(5, 30, false), video(55, 60, true), video(500, Infinity, false)];
+  const element = { id: "", classList: [], querySelectorAll: () => [] };
+  const document = {
+    readyState: "loading", documentElement: element, addEventListener() {}, fullscreenElement: null,
+    querySelectorAll: () => [clip, film],
+  };
+  const window = {};
+  window.top = {};
+  vm.runInNewContext(source("content.js"), {
+    window, URL, setTimeout, requestIdleCallback: (action) => setTimeout(action, 0), performance, console, addEventListener() {}, document, location: { href: "https://news.example/" }, MutationObserver: class { observe() {} },
+    browser: { runtime: { onMessage: { addListener(added) { listeners.push(added); } }, sendMessage: async () => {} } },
+  });
+  const skip = (seconds) => listeners.forEach((listener) => listener({ type: "skip", seconds }));
+  skip(10);
+  assert.deepEqual([clip.currentTime, film.currentTime], [15, 55]);
+  document.fullscreenElement = { contains: (it) => it === film };
+  skip(10);
+  assert.equal(film.currentTime, 60);
+  skip(-10);
+  assert.equal(film.currentTime, 50);
+  document.fullscreenElement = null;
+  document.querySelectorAll = () => [live];
+  skip(-600);
+  assert.equal(live.currentTime, 0);
+  document.querySelectorAll = () => [];
+  skip(10);
+});
+
+/**
+ * A page with these videos, or a frame of one, and what its script does and tells. The way from
+ * a frame to the page is given by the numbers of the frames.
+ */
+async function filmPage(videos, { path = [], frames = [] } = {}) {
+  const [sent, asked, listeners, around] = [[], [], {}, {}];
+  let hear;
+  let hearOthers;
+  let connections = 0;
+  const element = (more = {}) => {
+    const marks = new Set();
+    return { id: "", classList: [], querySelectorAll: () => [], marks, toggleAttribute(name, on) { if (on) marks.add(name); else marks.delete(name); }, ...more };
+  };
+  const root = element();
+  const body = element({ parentElement: root });
+  const films = videos.map((more) => element({
+    parentElement: body, isConnected: true, readyState: 4, paused: false, muted: false, volume: 1, videoWidth: 640, videoHeight: 360,
+    getBoundingClientRect: () => ({ width: 360 }), ...more,
+  }));
+  const iframes = frames.map((frame) => element({ parentElement: body, frame }));
+  const top = { frame: 0 };
+  const window = path.reduceRight((parent, frame) => ({ frame, parent, top }), top);
+  top.top = top;
+  vm.runInNewContext(source("content.js"), {
+    window, URL, setTimeout, requestIdleCallback: (action) => setTimeout(action, 0), performance, clearTimeout, console, innerWidth: 360,
+    addEventListener(name, listener) { around[name] = listener; },
+    location: { href: "https://news.example/" }, MutationObserver: class { observe() {} },
+    document: {
+      readyState: "loading", documentElement: root, fullscreenElement: null,
+      addEventListener(name, listener) { listeners[name] = listener; },
+      querySelectorAll: (what) => what.includes("iframe") ? iframes : films,
+    },
+    browser: { runtime: {
+      onMessage: { addListener(listener) { hearOthers = listener; } },
+      getFrameId: (it) => it.frame,
+      connectNative: () => {
+        connections++;
+        return { onMessage: { addListener(listener) { hear = listener; } }, postMessage: (message) => sent.push(plain(message)) };
+      },
+      sendMessage: async (message) => { asked.push(plain(message)); return message.type === "hello" ? { tab: 1 } : null; },
+    } },
+  });
+  hear?.({ type: "welcome" });
+  await later(5);
+  const happens = async (name) => { listeners[name](); await later(120); };
+  const fill = async (on) => { hear({ type: "fill", on }); await later(5); };
+  const others = async (message) => { hearOthers(message); await later(5); };
+  const comesBack = async () => { around.pageshow({ persisted: true }); hear({ type: "welcome" }); await later(5); };
+  const sizes = (messages) => messages.filter(({ type }) => type === "video").map(({ width, height }) => [width, height]);
+  return {
+    films, iframes, body, root, asked, happens, fill, others, comesBack, sent,
+    leaves: () => around.pagehide(), connections: () => connections, told: () => sizes(sent), toldOthers: () => sizes(asked),
+  };
+}
+
+test("the app hears of a video that someone watches, and not of silent or small ones", async () => {
+  const page = await filmPage([{}]);
+  await page.happens("playing");
+  page.films[0].paused = true;
+  await page.happens("pause");
+  assert.deepEqual(page.told(), [[640, 360]], "it is the same one while it rests");
+  page.films[0].isConnected = false;
+  await page.happens("emptied");
+  assert.deepEqual(page.told(), [[640, 360], [0, 0]]);
+  for (const other of [{ muted: true }, { volume: 0 }, { videoWidth: 0 }, { getBoundingClientRect: () => ({ width: 100 }) }]) {
+    const quiet = await filmPage([other]);
+    await quiet.happens("playing");
+    assert.deepEqual(quiet.told(), []);
+  }
+});
+
+test("the video fills the page for the small window, and nothing of that stays", async () => {
+  const { films: [film], body, root, asked, happens, fill } = await filmPage([{}]);
+  await happens("playing");
+  await fill(true);
+  assert.ok(asked.some(({ type }) => type === "fill"), "the style comes from the background script");
+  assert.deepEqual([film, body, root].map(({ marks }) => [...marks].join()), ["data-fills-window", "data-around-video", "data-around-video"]);
+  await fill(false);
+  assert.deepEqual([film, body, root].map(({ marks }) => marks.size), [0, 0, 0]);
+});
+
+test("a video in a frame is told to the page, with the way to it", async () => {
+  const frame = await filmPage([{}], { path: [7, 3] });
+  await frame.happens("playing");
+  assert.deepEqual(frame.asked.find(({ type }) => type === "video"), { type: "video", width: 640, height: 360, path: [7, 3] });
+  frame.leaves();
+  assert.deepEqual(frame.toldOthers(), [[640, 360], [0, 0]]);
+
+  const page = await filmPage([], { frames: [2, 3] });
+  await page.others({ type: "frameVideo", width: 640, height: 360, path: [7, 3] });
+  assert.deepEqual(page.told(), [[640, 360]]);
+  await page.others({ type: "frameVideo", width: 0, height: 0, path: [9] });
+  assert.deepEqual(page.told(), [[640, 360]], "a frame without the video has nothing to say about it");
+  await page.others({ type: "frameVideo", width: 0, height: 0, path: [7, 3] });
+  assert.deepEqual(page.told(), [[640, 360], [0, 0]]);
+});
+
+test("every frame on the way to a video fills the one around it", async () => {
+  const page = await filmPage([], { frames: [2, 3] });
+  await page.others({ type: "frameVideo", width: 640, height: 360, path: [7, 3] });
+  await page.fill(true);
+  const order = page.asked.find(({ type }) => type === "fillFrames");
+  assert.deepEqual(order, { type: "fillFrames", on: true, path: [7, 3] });
+  assert.deepEqual(page.iframes.map(({ marks }) => [...marks].join()), ["", "data-fills-window"]);
+
+  const between = await filmPage([], { path: [3], frames: [7] });
+  await between.others(order);
+  assert.equal([...between.iframes[0].marks].join(), "data-fills-window");
+  const inner = await filmPage([{}], { path: [7, 3] });
+  await inner.happens("playing");
+  await inner.others(order);
+  assert.equal([...inner.films[0].marks].join(), "data-fills-window");
+  const beside = await filmPage([{}], { path: [2] });
+  await beside.happens("playing");
+  await beside.others(order);
+  assert.equal(beside.films[0].marks.size, 0);
+
+  await page.fill(false);
+  assert.equal(page.iframes[1].marks.size, 0);
+  assert.equal(page.asked.at(-1).on, false);
+  await inner.others({ ...order, on: false });
+  assert.equal(inner.films[0].marks.size, 0);
+});
+
+test("a page that comes back as it was left talks to the app again", async () => {
+  const page = await filmPage([{}]);
+  await page.happens("playing");
+  await page.comesBack();
+  assert.equal(page.connections(), 2);
+  assert.deepEqual(page.sent.map(({ type }) => type), ["hello", "video", "hello", "video"], "the app forgot the video at the greeting");
+});
+
+test("a video that becomes large later is noticed as well", async () => {
+  let width = 100;
+  const page = await filmPage([{ getBoundingClientRect: () => ({ width }) }]);
+  await page.happens("playing");
+  width = 360;
+  await page.happens("timeupdate");
+  await later(1000);
+  assert.deepEqual(page.told(), [[640, 360]]);
+});
+
+// --- youtube/playing.js ---
+
+/** YouTube's page with a video, and what it would do when it notices that it was left. */
+function leaving() {
+  const listeners = [];
+  const listen = (on) => (name, action, capture) => listeners.push({ on, name, action, capture });
+  const video = `Object.assign(new HTMLMediaElement(), { paused: false, ended: false, muted: false })`;
+  const context = vm.createContext({ Date, setInterval() {}, now: 0, console });
+  vm.runInContext(`
+    var window = globalThis; var document = {}; var navigator = { userActivation: { isActive: false } };
+    window.HTMLMediaElement = class { pause() { this.paused = true; } };
+    window.MediaSession = class { setActionHandler(action, handler) { (this.handlers ??= {})[action] = handler; } };
+  `, context);
+  context.addEventListener = listen("window");
+  context.document.addEventListener = listen("document");
+  vm.runInContext(source("youtube/playing.js"), context);
+  const run = (code) => vm.runInContext(code, context);
+  return {
+    run,
+    video: () => run(`video = ${video}`),
+    /** Returns whether the page hears of it. */
+    happens(name, target = "document") {
+      let heard = true;
+      const event = { target: run(target), stopImmediatePropagation() { heard = false; } };
+      listeners.filter((it) => it.name === name).forEach((it) => it.action(event));
+      return heard;
+    },
+  };
+}
+
+test("YouTube does not notice that the browser was left", () => {
+  const page = leaving();
+  assert.equal(page.run("`${document.hidden} ${document.visibilityState} ${document.hasFocus()}`"), "false visible true");
+  assert.equal(page.happens("visibilitychange"), false);
+  assert.equal(page.happens("blur", "window"), false);
+  assert.equal(page.happens("blur", "({ tagName: 'INPUT' })"), true, "a field may know");
+});
+
+test("a video that plays is only paused by the user once the browser was left", () => {
+  const page = leaving();
+  page.video();
+  page.run("video.pause()");
+  assert.equal(page.run("video.paused"), true, "in the page as ever");
+  page.happens("blur", "window");
+  page.video();
+  page.run("video.pause()");
+  assert.equal(page.run("video.paused"), false, "not by YouTube");
+  page.run("session = new MediaSession(); session.setActionHandler('pause', () => video.pause()); session.handlers.pause()");
+  assert.equal(page.run("video.paused"), true, "by the button of the small window");
+  page.video();
+  page.happens("focus", "window");
+  page.run("video.pause()");
+  assert.equal(page.run("video.paused"), true, "back in the page");
+});
+
+test("YouTube's own switches against small windows are turned off", () => {
+  const page = leaving();
+  page.run("configs = { a: { serializedExperimentFlags: 'x=true&html5_picture_in_picture_blocking_onresize=true&y=1' }, b: {} }; ytcfg = { get: () => configs }");
+  page.happens("DOMContentLoaded");
+  assert.equal(page.run("configs.a.serializedExperimentFlags"), "x=true&html5_picture_in_picture_blocking_onresize=false&y=1");
+});
+
 // --- youtube/ads.js ---
 
-function youtube() {
+function youtube(hostname = "www.youtube.com", kept = new Map(), more = {}) {
   class Response { async json() { return JSON.parse(this.body); } }
   class MutationObserver { observe() {} }
-  const context = vm.createContext({ Response, MutationObserver, document: { addEventListener() {} } });
+  const context = vm.createContext({
+    Response, MutationObserver, document: { addEventListener() {} }, reloads: 0,
+    sessionStorage: { getItem: (name) => kept.get(name) ?? null, setItem: (name, value) => kept.set(name, value) }, ...more,
+  });
+  context.location = { hostname, reload() { context.reloads++; } };
   vm.runInContext("var window = globalThis;", context);
   vm.runInContext(source("youtube/ads.js"), context);
   return (code) => vm.runInContext(code, context);
@@ -219,6 +584,51 @@ test("ads are cut out of every way in which a video is described", async () => {
   assert.equal(run(`window.ytInitialPlayerResponse = ${VIDEO}; JSON.stringify(ytInitialPlayerResponse)`), WITHOUT_ADS);
   const fetched = await run(`Object.assign(new Response(), { body: '{"playerResponse":${VIDEO}}' }).json()`);
   assert.equal(JSON.stringify(fetched.playerResponse), WITHOUT_ADS);
+});
+
+const PLAYER_REQUEST = '{"videoId":"v","playbackContext":{"contentPlaybackContext":{"vis":0}}}';
+const asksWithoutAds = (run, request = PLAYER_REQUEST) =>
+  run(`request = ${request}; JSON.stringify(request)`).includes('"adPlaybackContext":{"pyv":true}');
+
+test("the mobile page asks for videos without ads, so that none is held back", () => {
+  const run = youtube("m.youtube.com");
+  assert.equal(
+    run(`JSON.stringify(${PLAYER_REQUEST})`),
+    '{"videoId":"v","playbackContext":{"contentPlaybackContext":{"vis":0},"adPlaybackContext":{"pyv":true}}}',
+  );
+  assert.ok(asksWithoutAds(run, `{"playerRequest":${PLAYER_REQUEST}}`));
+  assert.equal(run("Object.keys(request.playerRequest.playbackContext).length"), 1, "the page's own object stays as it was");
+  for (const other of ['{"browseId":"x"}', "[1]", "null", '"a"', '{"playbackContext":{}}']) assert.equal(run(`JSON.stringify(${other})`), other);
+  assert.equal(run('JSON.stringify({ a: 1 }, null, 1)'), '{\n "a": 1\n}');
+  assert.match(run("JSON.stringify.toString()"), /native code/);
+  assert.equal(asksWithoutAds(youtube("www.youtube.com")), false, "the desktop page has no such way");
+});
+
+test("members who get no ads are left alone", () => {
+  const run = youtube("m.youtube.com", new Map(), { ytcfg: { get: (name) => name === "LOGGED_IN" } });
+  assert.equal(asksWithoutAds(run), false);
+  run(`JSON.parse('${VIDEO}')`);
+  assert.equal(asksWithoutAds(run), true, "this one gets ads");
+});
+
+test("if YouTube refuses videos without ads, they are asked for as before", () => {
+  const kept = new Map();
+  const refused = `JSON.parse('{"playabilityStatus":{"status":"UNPLAYABLE"}}')`;
+  const run = youtube("m.youtube.com", kept);
+  run(refused);
+  assert.equal(run("reloads"), 0, "a video that nobody can watch");
+  assert.ok(asksWithoutAds(run));
+  run(refused);
+  assert.equal(run("reloads"), 1);
+  assert.equal(asksWithoutAds(run), false);
+  assert.equal(asksWithoutAds(youtube("m.youtube.com", kept)), false, "also after loading again");
+
+  const working = youtube("m.youtube.com");
+  asksWithoutAds(working);
+  working(`JSON.parse('{"playabilityStatus":{"status":"OK"}}')`);
+  working(refused);
+  assert.equal(working("reloads"), 0, "one video of many");
+  assert.ok(asksWithoutAds(working));
 });
 
 test("everything else stays as it is", () => {

@@ -2,6 +2,7 @@ package dev.rustbrowser.engine
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import androidx.annotation.MainThread
@@ -38,6 +39,8 @@ class PageExtension(
     private var nextId = 1
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "page additions") }
+    /** Of its own, so that no request of a page waits until another page is prepared. */
+    private val judges = Executors.newSingleThreadExecutor { Thread(it, "judges") }
     private val waiting = HashMap<Int, (Any?) -> Unit>()
 
     /** Whether to report what pages write to their console. */
@@ -55,12 +58,23 @@ class PageExtension(
             send(value)
         }
 
+    /** Whether YouTube goes on when the app is left. */
+    var keepsPlaying = false
+        set(value) {
+            if (value == field) return
+            field = value
+            rules?.let(::send)
+        }
+
     private fun send(rules: PageRules) = tell(
         JSONObject().put("type", "rules").put(
             "rules",
             JSONObject()
                 .put("uncloak", rules.uncloak)
                 .put("scriptless", JSONArray(rules.scriptless))
+                .put("allScriptless", rules.allScriptless)
+                .put("scripted", JSONArray(rules.scripted))
+                .put("playing", JSONArray(if (keepsPlaying) YOUTUBE else emptyList<String>()))
                 .put("ads", JSONArray(rules.youtubeAds))
                 .put("shorts", JSONArray(rules.youtubeShorts))
                 .put("promoted", JSONArray(rules.youtubePromoted))
@@ -153,11 +167,20 @@ class PageExtension(
                 rules?.let(::send)
                 onReady()
             }
-            "judge" -> answer(judge(message))
+            "judge" -> {
+                val request = request(message)
+                // Scrolling brings new pictures, and each of them asks. The main thread moves the
+                // page meanwhile, so it does not wait for Rust. A port only hands its messages to
+                // Gecko's own queue, which any thread may do.
+                judges.execute { contained { answer(judge(request)) } }
+            }
             "additions" -> {
                 val zoom = pages().find { it.extensionTab == message.getInt("tab") }?.zoom ?: 1f
                 prepare({ additions(message, zoom) }, ::answer)
             }
+            "scripts" -> prepare({ core.pageScripts(message.getString("url")) }, ::answer)
+            "tap" -> pages().find { it.extensionTab == message.getInt("tab") }?.tap =
+                Tap(message.text("link"), message.getBoolean("control"), SystemClock.uptimeMillis())
             "hiding" -> prepare(
                 {
                     core.hidingRules(
@@ -185,13 +208,12 @@ class PageExtension(
         core.engineNews(EngineNews.Page(page.tab, event))
     }
 
-    /** What the extension has to return for a request. */
-    private fun judge(message: JSONObject): JSONObject {
+    private fun request(message: JSONObject): PageRequest {
         val url = message.getString("url")
         val kind = message.getString("kind")
         val tab = message.getInt("tab")
         val page = if (kind == "main_frame") page(tab, url) else pages().find { it.extensionTab == tab }
-        val request = PageRequest(
+        return PageRequest(
             tab = page?.tab,
             url = url,
             method = message.getString("method"),
@@ -201,11 +223,13 @@ class PageExtension(
             `private` = message.getBoolean("private"),
             canonical = message.text("canonical"),
         )
-        return when (val verdict = core.judge(listOf(request)).single()) {
-            Verdict.Allow -> JSONObject()
-            Verdict.Block -> JSONObject().put("cancel", true)
-            is Verdict.Redirect -> JSONObject().put("redirectUrl", verdict.url)
-        }
+    }
+
+    /** What the extension has to return for a request. */
+    private fun judge(request: PageRequest): JSONObject = when (val verdict = core.judge(listOf(request)).single()) {
+        Verdict.Allow -> JSONObject()
+        Verdict.Block -> JSONObject().put("cancel", true)
+        is Verdict.Redirect -> JSONObject().put("redirectUrl", verdict.url)
     }
 
     /** Does something that may take longer than a frame, and answers on the main thread. */
@@ -222,6 +246,7 @@ class PageExtension(
         return JSONObject()
             .put("styles", JSONArray(additions.styles))
             .put("scripts", JSONArray(additions.scripts))
+            .put("procedures", JSONArray(additions.procedures))
             .put("zoom", zoom.toDouble())
     }
 
@@ -243,6 +268,19 @@ class PageExtension(
         tell(JSONObject().put("type", "zoom").put("tab", tab).put("zoom", page.zoom.toDouble()))
     }
 
+    /** Moves the video of a page by this much. Returns whether the page could be asked. */
+    fun skip(page: Page, seconds: Int): Boolean {
+        val tab = page.extensionTab ?: return false
+        if (background == null) return false
+        tell(JSONObject().put("type", "skip").put("tab", tab).put("seconds", seconds))
+        return true
+    }
+
+    /** Lets the video cover the page, or not any more. */
+    fun fill(page: Page, on: Boolean) {
+        page.port?.postMessage(JSONObject().put("type", "fill").put("on", on))
+    }
+
     /** Icons that the app no longer has are to be sent again. */
     fun forgetIcons() = tell(JSONObject().put("type", "forget"))
 
@@ -262,7 +300,12 @@ class PageExtension(
 
     private fun receive(message: JSONObject, page: Page) {
         when (message.getString("type")) {
+            "video" -> {
+                val (width, height) = message.getInt("width") to message.getInt("height")
+                page.media.inPage = VideoSize(width, height).takeIf { width > 0 && height > 0 }
+            }
             "hello" -> {
+                page.media.inPage = null
                 val tab = message.getInt("tab")
                 pages().filter { it.extensionTab == tab && it !== page }.forEach { it.extensionTab = null }
                 val isNew = page.extensionTab != tab
@@ -278,6 +321,7 @@ class PageExtension(
                 }
                 if (console) core.engineNews(EngineNews.Console(page.tab, level, message.getString("message")))
             }
+            "article" -> host.onArticle(page.tab, message.getString("url"))
             "html" -> waiting.remove(message.getInt("id"))?.invoke(message.text("html"))
         }
     }
@@ -307,5 +351,6 @@ class PageExtension(
     private companion object {
         const val TAG = "RustBrowser"
         const val MAX_HTML = 8_000_000
+        val YOUTUBE = listOf("m.youtube.com", "www.youtube.com", "music.youtube.com", "www.youtube-nocookie.com")
     }
 }

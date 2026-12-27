@@ -105,15 +105,22 @@ class Crashes(private val context: Context, private val directory: File) {
         }
     }
 
-    private companion object {
-        const val TAG = "RustBrowser"
-        const val ANDROID = "android"
-        const val NATIVE = "native"
-        const val FROZEN = "not responding"
-        const val COLLECTED = "collected"
-        const val OFFERED = "offered"
-        const val MAX_EXITS = 16
-        const val MAX_TRACE = 4 * 1024 * 1024
-        const val MAX_LINES = 40
+    companion object {
+        private const val TAG = "RustBrowser"
+        private const val ANDROID = "android"
+        private const val NATIVE = "native"
+        private const val FROZEN = "not responding"
+        private const val COLLECTED = "collected"
+        private const val OFFERED = "offered"
+        private const val MAX_EXITS = 16
+        private const val MAX_TRACE = 4 * 1024 * 1024
+        private const val MAX_LINES = 40
+
+        /** The user has just read what went wrong, and need not hear of it again. Waits for the disk. */
+        fun forget(context: Context) {
+            val now = System.currentTimeMillis()
+            context.getSharedPreferences("crashes", Context.MODE_PRIVATE).edit()
+                .putLong(COLLECTED, now).putLong(OFFERED, now).commit()
+        }
     }
 }

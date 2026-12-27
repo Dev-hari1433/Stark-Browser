@@ -7,7 +7,7 @@
         <package android:name="dev.rustbrowser" />
     </queries>
 
-    <application android:label="Rust Browser tests" />
+    <application android:label="Stark Browser tests" />
 
     <instrumentation
         android:name="androidx.test.runner.AndroidJUnitRunner"

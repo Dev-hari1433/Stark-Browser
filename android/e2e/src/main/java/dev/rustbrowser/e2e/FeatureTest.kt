@@ -35,6 +35,8 @@ abstract class FeatureTest {
     @Before
     fun startApp() {
         app.device.setOrientationNatural()
+        // They lie over the address bar for some seconds, where the next touch may go.
+        app.headsUp(false)
         app.startFresh()
     }
 
@@ -46,7 +48,7 @@ abstract class FeatureTest {
         app.type(site.url(path))
         app.seeInPage(heading)
         // Touches that come before it is drawn are lost.
-        app.find(By.desc("Reload"), 10_000)
+        runCatching { app.loaded(10_000) }
         SystemClock.sleep(500)
     }
 

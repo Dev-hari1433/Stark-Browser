@@ -10,6 +10,7 @@ import dev.rustbrowser.device.Downloads
 import dev.rustbrowser.device.Favicons
 import dev.rustbrowser.device.MediaControls
 import dev.rustbrowser.device.NetworkMonitor
+import dev.rustbrowser.device.StartGuard
 import dev.rustbrowser.device.Uploads
 import dev.rustbrowser.device.Wallpaper
 import dev.rustbrowser.engine.BrowserEngine
@@ -20,7 +21,11 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.mozilla.geckoview.GeckoSession
 
 /**
  * Owns the browser and what serves it, which have to outlive every activity.
@@ -31,6 +36,12 @@ import kotlinx.coroutines.launch
 class BrowserApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val directory by lazy { File(filesDir, "browser") }
+
+    val start = StartGuard(this)
+
+    /** Whether the last start ended in a crash. Then the user hears of it before the next one. */
+    var hasTrouble = false
+        private set
 
     val crashes by lazy { Crashes(this, directory) }
 
@@ -60,13 +71,22 @@ class BrowserApplication : Application() {
      */
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && getProcessName() == packageName) engine
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || getProcessName() != packageName) return
+        hasTrouble = start.begin()
+        if (hasTrouble) return
+        engine
+        scope.launch {
+            combine(engine.settings, engine.failure) { settings, failure -> settings != null || failure != null }.first { it }
+            delay(START_MS)
+            start.over()
+        }
     }
 
     private fun options() = BrowserOptions(
         dataDir = directory.path,
         millisSinceLaunch = (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()).toUInt(),
         engineVersion = "GeckoView ${BuildConfig.GECKOVIEW_VERSION}",
+        userAgent = GeckoSession.getDefaultUserAgent(),
     )
 
     @Suppress("DEPRECATION") // Android 14 and later only send two of these; older ones all.
@@ -80,5 +100,10 @@ class BrowserApplication : Application() {
                 engine.send { trimMemory(critical = true) }
             else -> engine.send { trimMemory(critical = false) }
         }
+    }
+
+    private companion object {
+        /** By then the engine has shown its first page. */
+        const val START_MS = 8_000L
     }
 }

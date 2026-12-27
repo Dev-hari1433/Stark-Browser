@@ -71,7 +71,7 @@ fun NetworkScreen(engine: BrowserEngine, tab: TabInfo?, onBack: () -> Unit) {
             }
         })
     }) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(screenEnd())) {
             Text(stringResource(R.string.network_check_details), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 OutlinedTextField(
@@ -117,5 +117,5 @@ private val CheckStage.label
 private fun asText(address: String, steps: List<CheckStep>): String {
     if (steps.isEmpty()) return ""
     val lines = steps.map { "${it.stage}: ${if (it.ok) "ok" else "failed"} after ${it.millis} ms, ${it.details}" }
-    return "Rust Browser network check of $address\n" + lines.joinToString("\n") + "\n\n"
+    return "Stark Browser network check of $address\n" + lines.joinToString("\n") + "\n\n"
 }
