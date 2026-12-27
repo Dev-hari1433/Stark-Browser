@@ -29,7 +29,7 @@ Android does not accept a new key for an installed app.
 
 ## Each time
 
-1. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, write down what is new in `CHANGELOG.md`, and merge that.
+1. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, write down what is new in `CHANGELOG.md`, change the version on the badge in `README.md`, and merge that.
 2. `git tag v1.0.0 && git push origin v1.0.0`
 3. Install the APK of the draft on a phone and go through the gates in PRODUCTION_PLAN.md.
 4. Publish the draft, or upload the `.aab` to the internal test track of Google Play.

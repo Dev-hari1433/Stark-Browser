@@ -9,8 +9,8 @@ Pages by [GeckoView](https://geckoview.dev), the engine of Firefox. Decisions by
 Interface in Kotlin and Jetpack Compose.
 
 [![Android](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml)
-[![Release](https://img.shields.io/github/v/release/Dev-hari1433/Stark-Browser?include_prereleases&color=FF5722&label=release)](https://github.com/Dev-hari1433/Stark-Browser/releases)
-[![Downloads](https://img.shields.io/github/downloads/Dev-hari1433/Stark-Browser/total?color=FF8A00)](https://github.com/Dev-hari1433/Stark-Browser/releases)
+[![Release 0.8.0](https://img.shields.io/badge/release-v0.8.0-FF5722)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
+[![Download the APK](https://img.shields.io/badge/download-APK-FF8A00?logo=android&logoColor=white)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6366F1)](LICENSE)
 
 ![Android 8+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
