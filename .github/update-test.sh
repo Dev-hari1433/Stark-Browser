@@ -3,6 +3,8 @@
 # Usage: update-test.sh <ABI>, with the APKs in old/ and apk/.
 set -uo pipefail
 
+case "${LEFTOVERS:-}" in starts=*) exec bash .github/start-test.sh "$1" "${LEFTOVERS#starts=}" ;; esac
+
 app=dev.rustbrowser
 file=rust-browser-$1.apk
 mkdir -p results
