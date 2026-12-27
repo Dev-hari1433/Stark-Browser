@@ -71,6 +71,14 @@ class LibraryTest : FeatureTest() {
 
     private fun sha256Of(name: String) = app.shell("sha256sum /sdcard/Download/$name").substringBefore(' ')
 
+    /**
+     * Whether Android has let a notification of the app down from the top. It says so in its own
+     * record: what it draws there is not among the things that a test can find on the screen.
+     */
+    private fun cameDown(key: String) =
+        app.shell("dumpsys activity service com.android.systemui/.SystemUIService NotifHeadsUpLog").lineSequence()
+            .any { "set entry pinned" in it && "|dev.rustbrowser|" in it && key in it && "pinned: true" in it }
+
     @Test
     fun downloads() {
         val small = ByteArray(300_000) { (it * 7).toByte() }
@@ -96,18 +104,8 @@ class LibraryTest : FeatureTest() {
 
         app.headsUp(true)
         app.tapInPage("Get waves")
-        // Which part of the system draws it differs, so this is for the pictures and the log.
-        val begin = SystemClock.uptimeMillis()
-        val dropped = app.find(By.textContains("e2e-waves.bin").pkg("com.android.systemui"), 8_000) != null
-        Log.i("E2E", "RESULT notification at the top: $dropped after ${SystemClock.uptimeMillis() - begin} ms")
+        app.waitUntil("it comes down from the top") { cameDown("|1|null|") }
         app.screenshot("download-at-the-top")
-        // Android's own record of what it does with notifications says why.
-        for (part in listOf("NotifHeadsUpLog", "NotifInterruptLog", "NotifInterruptionLog", "NotifBindPipelineLog", "NotifInflationLog")) {
-            val lines = app.shell("dumpsys activity service com.android.systemui/.SystemUIService $part").lines()
-            val ours = lines.filter { "rustbrowser" in it || "eads" in it }
-            Log.i("E2E", "SYSTEM $part: ${lines.size} lines, ${ours.size} of them ours")
-            for (line in ours.take(60)) Log.i("E2E", "SYSTEM ${line.trim().take(300)}")
-        }
         app.headsUp(false)
         val channels = app.shell("dumpsys notification --noredact").lineSequence().filter { "NotificationChannel{" in it && "-on-top" in it }.toList()
         assertTrue("Android may show it at the top: $channels", channels.any { "downloads-on-top" in it && "mImportance=4" in it })
@@ -130,9 +128,12 @@ class LibraryTest : FeatureTest() {
         val asked = site.hits("/waves.bin")
         SystemClock.sleep(3_000)
         assertEquals("it rests", asked, site.hits("/waves.bin"))
+        app.headsUp(true)
         speed = 500_000
         app.tap(By.desc("Continue"))
         app.waitUntil("the large file is whole", 90_000) { sha256Of("e2e-waves.bin") == sha256(large) }
+        app.waitUntil("its end comes down from the top too") { cameDown("|download|") }
+        app.screenshot("downloaded-at-the-top")
         val ranges = site.requests.filter { it.path == "/waves.bin" }.map { it.headers["range"] }
         Log.i("E2E", "RESULT download ranges: $ranges")
         assertTrue("it went on where it stopped: $ranges", ranges.any { it != null && it != "bytes=0-" })
