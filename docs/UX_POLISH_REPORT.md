@@ -3,8 +3,38 @@
 26 December 2026, on top of version 0.6.0. What was asked for: an interface as easy and fast as that of
 the best Android browsers, under our own brand, and nothing that worked may break.
 
-**In short:** everything on the list is built. Of the 87 tests on the finished APK, 86 pass. The last one, YouTube with
+**In short:** everything on the list is built. In the build of 26 December, of the 87 tests on the finished APK, 86 pass. The last one, YouTube with
 sound, cannot be proven on GitHub's machines. Two tests passed only when their groups were run again, see "Checks".
+
+## Version 0.7.1: what the first test on a phone showed
+
+27 December 2026. The sections after this one describe the build before it. On the phone, the small video window did not open, comments on
+YouTube and some other sites scrolled unevenly, and downloads were slower than in other browsers.
+
+| Wish | What was done | Shown by |
+|---|---|---|
+| Small video window | If Android does not open it by itself on leaving the app, the app now asks for it, on every version of Android. Videos in frames of other sites count too | `VideoTest`, five tests. Why it failed on that phone is not known |
+| Smooth scrolling | The scripts in a page work when it is idle and in small steps, blocking is decided on a thread of its own, the bars go on in the direction of a throw, and the app asks for the highest refresh rate | Bars moving with a page: half of the frames within 250 ms on the emulator, which says little about a phone |
+| Faster downloads | Files of 8 MB and more come over four connections if the server allows it, and are moved to the shared folder in larger steps | `LibraryTest.largeDownloadsComeInPieces`. On this machine, 40 MB from a server that limits every connection: 2.3 instead of 8.2 s. A server without such a limit gains less |
+| Notifications at the top | Downloads have new channels of high importance, without sound. They come down once at the start and once at the end | `LibraryTest.downloads`, see below |
+| Kinds of downloads | All, Images, Videos, Documents, Audio, Apps, Archives, Pages and Other, each with its number | `LibraryTest.downloadsAreSortedFoundRenamedAndDeleted` |
+
+**Checks** on the minified ARM64 release APK of [run 52094990779](https://github.com/Dev-hari1433/rust-browser/actions/runs/52094990779), Android 14 emulator:
+
+- 378 Rust tests, `fmt`, `clippy`, unit tests, lint, and 35 tests of the extension scripts pass.
+- 63 of 89 Android tests have passed so far, none failed, and the last group is still running. One of the 63, YouTube with sound, met a robot check again and proves nothing.
+- `rust-browser-arm64-v8a.apk`, 106,169,672 bytes, SHA-256
+  `372efa5612920a2ddc4cb663574b428561497866323fa9fa3e9b80ae84ac64b2`
+
+**On the way there,** in version 0.7.0:
+
+- A Rust test failed once in several runs and showed a real fault: while the first connection always had something to read, as
+  with fast internet and slow storage, the other three did not begin, and stopping had to wait. With storage
+  slowed down on purpose, the old code failed three times out of three, and the new code passed three times.
+- `PagesTest.formsAndTheKeyboard` failed once: every letter arrived, but the form was not sent. It passed on the same APK
+  and in the run above. A touch lost by the emulator is the likely cause, not proven. The test now makes a lost touch again and logs it.
+- `LibraryTest.downloads` could not see the notification at the top, though Android's own record showed it there for 6.6 seconds. The
+  test now asks that record, at the start and at the end of a download.
 
 ## Before and after
 
