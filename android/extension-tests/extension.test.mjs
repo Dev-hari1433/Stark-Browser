@@ -115,7 +115,8 @@ test("a request waits 50 ms and no longer, and a late answer still stops it", as
 });
 
 test("answers of servers are only listened to after a request went on without a verdict", async () => {
-  const extension = background(({ url }) => later(url.includes("ads") ? 75 : 0, {}));
+  // Without a timer, so that even a busy computer has this answer before the wait is over.
+  const extension = background(async ({ url }) => (url.includes("ads") ? later(75, {}) : {}));
   await extension.before(request("https://cdn.example/x.js"));
   assert.equal(extension.listening("onHeadersReceived", "script"), 0);
   assert.equal(extension.listening("onHeadersReceived", "main_frame"), 1);
