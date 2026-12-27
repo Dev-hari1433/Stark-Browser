@@ -97,8 +97,10 @@ class LibraryTest : FeatureTest() {
         app.headsUp(true)
         app.tapInPage("Get waves")
         // Which part of the system draws it differs, so this is for the pictures and the log.
-        val dropped = app.find(By.textContains("e2e-waves.bin").pkg("com.android.systemui"), 5_000) != null
-        Log.i("E2E", "RESULT notification at the top: $dropped")
+        // A busy emulator can be many seconds behind with it.
+        val begin = SystemClock.uptimeMillis()
+        val dropped = app.find(By.textContains("e2e-waves.bin").pkg("com.android.systemui"), 30_000) != null
+        Log.i("E2E", "RESULT notification at the top: $dropped after ${SystemClock.uptimeMillis() - begin} ms")
         app.screenshot("download-at-the-top")
         app.headsUp(false)
         val channels = app.shell("dumpsys notification --noredact").lineSequence().filter { "NotificationChannel{" in it && "-on-top" in it }.toList()
