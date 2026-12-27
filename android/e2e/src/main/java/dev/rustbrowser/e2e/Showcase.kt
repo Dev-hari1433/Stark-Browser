@@ -99,7 +99,7 @@ class Showcase : FeatureTest() {
     @Test
     fun downloads() {
         val files = listOf(
-            "Harbor at dawn.png" to "image/png", "Lighthouse film.webm" to "video/webm", "Tide table 2027.pdf" to "application/pdf",
+            "Harbor at dawn.png" to "image/png", "Lighthouse film.webm" to "video/webm", "Tide table 2027.xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "Foghorn.mp3" to "audio/mpeg", "Sea charts.zip" to "application/zip",
         )
         files.forEachIndexed { index, (name, type) ->
@@ -129,9 +129,13 @@ class Showcase : FeatureTest() {
     fun smallWindow() {
         app.type("https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.480p.vp9.webm#t=62")
         SystemClock.sleep(10_000)
-        // The engine waits for a touch before anything makes a sound.
-        if (!app.isPlayingSound()) app.device.click(app.device.displayWidth / 2, app.device.displayHeight * 45 / 100)
-        app.allowControls()
+        // The engine waits for a touch before anything makes a sound, and the emulator can lose one.
+        for (attempt in 1..5) {
+            if (app.isPlayingSound()) break
+            app.device.click(app.device.displayWidth / 2, app.device.displayHeight * 42 / 100)
+            app.allowControls()
+            SystemClock.sleep(5_000)
+        }
         app.waitUntil("it plays") { app.isPlayingSound() }
         app.see(By.desc("Play in a small window"))
         SystemClock.sleep(4_000)

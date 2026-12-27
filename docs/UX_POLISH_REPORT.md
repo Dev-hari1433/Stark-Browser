@@ -3,8 +3,36 @@
 26 December 2026, on top of version 0.6.0. What was asked for: an interface as easy and fast as that of
 the best Android browsers, under our own brand, and nothing that worked may break.
 
-**In short:** everything on the list is built. In the build of 26 December, of the 87 tests on the finished APK, 86 pass. The last one, YouTube with
+**In short:** everything on the list is built. The newest version is 0.7.4, described first. In the build of 26 December, of the 87 tests on the finished APK, 86 pass. The last one, YouTube with
 sound, cannot be proven on GitHub's machines. Two tests passed only when their groups were run again, see "Checks".
+
+## Version 0.7.4: the start, and videos that go on
+
+27 December 2026. Version 0.7.2 closed at once on the phone it was made for, and videos stopped when the app was left.
+
+| Report | What was done | Shown by |
+|---|---|---|
+| The app closed right after it was opened | The engine's code generator is switched off in the main process, where only small scripts of the engine itself run. Pages keep it. If a start fails all the same, a plain screen in a process of its own says why, with a report to copy | 60 starts each on an Android 14 emulator: 3 ended by themselves with the generator, none without it. `FaultsTest.aCrashAtTheStartIsExplained` |
+| Videos stopped when the app was left | YouTube's page is not told any more that the app was left, and cannot pause the video for it. If the phone or its settings refuse the small window, the app says so once | `VideoTest`: a page like YouTube notices nothing in the small window and behind other apps |
+| A button for the small window, as in other browsers | Next to the shield while a video plays | `VideoTest.aButtonOpensTheSmallWindow` |
+
+**Checks** on the minified ARM64 release APK of [run 52120660998](https://github.com/Dev-hari1433/rust-browser/actions/runs/52120660998):
+
+- All 91 Android tests pass on Android 14. One of them, YouTube with sound, met a robot check again and proves nothing.
+- [Installed over 0.6.0](https://github.com/Dev-hari1433/rust-browser/actions/runs/52122532440) on Android 11, 14, 15 and 16, the
+  app opened ten times out of ten on each: after the update, after a restart of the phone, when Android had ended it, newly installed, compiled, and after three crashes made on purpose.
+- 378 Rust tests, `fmt`, `clippy`, unit tests, lint, and 38 tests of the extension scripts pass.
+- `rust-browser-arm64-v8a.apk`, 106,182,009 bytes, SHA-256
+  `f6cac108f9c665082f87a7fdec995af1af590c561e097752fac3438d0f42a6de`
+
+**Not proven:** that this crash is the one the phone had. 0.7.2 never closed by itself in the update tests, and 3 of 60 against 0 of 60
+can be chance, although the part that crashed is gone now. The crashes were seen on an emulator that translates ARM64 code. Whether real YouTube goes on in
+the small window can only be seen on a phone.
+
+**On the way there:**
+
+- On Android 11, "Open the browser" on the new error screen once led to nothing: Android had forgotten to start the app. The restart now watches for it and asks again. It then worked three times out of three.
+- A test of the extension failed once on GitHub, because it gave a busy computer 50 ms for an answer. The answer in that test now needs no timer.
 
 ## Version 0.7.2: what the first test on a phone showed
 
