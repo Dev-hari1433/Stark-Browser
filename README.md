@@ -20,6 +20,7 @@ Interface in Kotlin and Jetpack Compose.
 
 [**Download**](#download) ·
 [Screenshots](#screenshots) ·
+[What is new](#what-is-new-in-07) ·
 [Features](#features) ·
 [How it works](#how-it-works) ·
 [Build](#build-from-source) ·
@@ -39,55 +40,88 @@ Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 3. Compare the file with `SHA256.txt` of the release, if you want to be sure.
 
 > [!NOTE]
-> Version 0.6.0 is a **preview**. It is signed with a debug key and is not on Google Play yet. You will
-> have to uninstall it once before the first signed release, which deletes its bookmarks and settings.
+> Releases are **previews** for now. They are signed with a debug key and are not on Google Play yet. You will
+> have to uninstall them once before the first signed release, which deletes their bookmarks and settings.
 
 ## Screenshots
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/images/start.webp" alt="Start page: Your sites and what was blocked" width="250"><br><b>Start page</b><br><sub>Your sites and what was blocked</sub></td>
+<td align="center" width="33%"><img src="docs/images/start.webp" alt="Start page: Your sites, and what was blocked" width="250"><br><b>Start page</b><br><sub>Your sites, and what was blocked</sub></td>
+<td align="center" width="33%"><img src="docs/images/tabs.webp" alt="Tabs and groups: Pictures of every page, sorted your way" width="250"><br><b>Tabs and groups</b><br><sub>Pictures of every page, sorted your way</sub></td>
 <td align="center" width="33%"><img src="docs/images/shields.webp" alt="Shields: See and choose what a site may do" width="250"><br><b>Shields</b><br><sub>See and choose what a site may do</sub></td>
-<td align="center" width="33%"><img src="docs/images/tabs.webp" alt="Tabs: Pictures of every page" width="250"><br><b>Tabs</b><br><sub>Pictures of every page</sub></td>
 </tr>
 <tr>
+<td align="center" width="33%"><img src="docs/images/video.webp" alt="Video button: One tap next to the shield" width="250"><br><b>Video button</b><br><sub>One tap next to the shield</sub></td>
+<td align="center" width="33%"><img src="docs/images/small-window.webp" alt="Small window: The video goes on while you do something else" width="250"><br><b>Small window</b><br><sub>The video goes on while you do something else</sub></td>
+<td align="center" width="33%"><img src="docs/images/downloads.webp" alt="Downloads: Sorted by kind and day" width="250"><br><b>Downloads</b><br><sub>Sorted by kind and day</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/images/menu.webp" alt="Menu: Move and hide its entries" width="250"><br><b>Menu</b><br><sub>Move and hide its entries</sub></td>
 <td align="center" width="33%"><img src="docs/images/reader.webp" alt="Reader mode: Only the article" width="250"><br><b>Reader mode</b><br><sub>Only the article</sub></td>
-<td align="center" width="33%"><img src="docs/images/menu.webp" alt="Menu: What you need most on top" width="250"><br><b>Menu</b><br><sub>What you need most on top</sub></td>
-<td align="center" width="33%"><img src="docs/images/settings.webp" alt="Settings: Make it yours" width="250"><br><b>Settings</b><br><sub>Make it yours</sub></td>
+<td align="center" width="33%"><img src="docs/images/settings.webp" alt="Settings: In groups, with a search" width="250"><br><b>Settings</b><br><sub>In groups, with a search</sub></td>
 </tr>
 </table>
 
-<sub>Taken from the release APK on an Android 14 emulator. Text and photo in the reader are from Wikipedia's article
+<sub>Taken from the release APK of version 0.7.4 on an Android 14 emulator. The film is
+<a href="https://peach.blender.org/">Big Buck Bunny</a>, © Blender Foundation,
+<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Text and photo in the reader are from Wikipedia's article
 <a href="https://en.wikipedia.org/wiki/Lighthouse">Lighthouse</a>, which names authors and licences.</sub>
+
+## What is new in 0.7
+
+- **A button for the small video window**, next to the shield while a video plays. The window also opens by itself when
+  you leave the browser.
+- **Five buttons within reach of your thumb:** Home, Bookmarks, Search, Tabs and Menu. The menu can be arranged as you like.
+- **Tab groups** with names and colors, made by dragging one tab onto another.
+- **A downloads screen** that sorts by kind and day and can search. Large files come over four connections at once.
+- **Stronger blocking:** two more lists, and pages can no longer open ad windows or push you into another app.
+- **A new start page** with six drawn landscapes, and settings in groups with a search.
+- **A lock for private tabs**, opened with your fingerprint, face or PIN.
+- **If the browser ever fails to start**, it says why and can be opened again, instead of closing without a word.
+
+Everything else is in the [changelog](CHANGELOG.md).
 
 ## Features
 
-**Privacy**
+### Privacy
 
 - Blocks ads and trackers with eleven filter lists that update themselves; ten come with the app
+- Runs the scripts and stand-ins that the lists ask for, so that fewer sites break or complain
 - Shields panel for every site: what was blocked, Standard or Aggressive, scripts, fingerprinting,
-  cookie notices
-- HTTPS first, or HTTPS only; tracking parts are cut from links
+  cookie notices, and "Shred site data" to forget a site
+- HTTPS first, or HTTPS only; tracking parts are cut from links, also when you copy them
 - Encrypted DNS if you want it, never forced on you
-- Private tabs in a session of their own, deleted with one tap and kept out of screenshots
+- Private tabs in a session of their own, kept out of screenshots, with a lock if you like
 - No account, and no telemetry in the app. Crash reports stay on the phone until you share them
 
-**YouTube and video**
+### YouTube and video
 
 - Takes ads out of YouTube's own answers before its player sees them
+- Small window by button or by leaving the browser, with buttons to skip 10 seconds
+- Background play, with controls in the notification bar and on the lock screen
 - Hides Shorts, promoted videos, members-only videos and Playables, if you like
-- Full screen, background play, picture-in-picture, and controls on the lock screen
 
-**Everyday browsing**
+### Tabs and pages
 
-- Bars that slide away while you read; address bar at the top or at the bottom
+- Tabs as pictures or as a list, in groups, with undo and recently closed tabs
 - Swipe the address bar to change tabs, pull down to reload, swipe from the edge to go back
-- Tabs as pictures or as a list, with undo
-- Start page with your sites, statistics, seven search engines and your own ones
-- Downloads that go on after a break, and pages saved for reading offline
-- Reader mode, find in page, zoom, desktop sites, dark and black themes, colors from your wallpaper
+- Reader mode, find in page, zoom, desktop sites, and pages saved for reading offline
+- Seven search engines and your own ones, by typing, voice or scanning a code
 
-**For the curious**
+### Downloads
+
+- Notifications with progress, Pause and Cancel; downloads go on after a break
+- Four connections at once for large files, where the server allows it
+- Images, videos, documents, audio, apps and archives apart, with search, rename and delete
+
+### Made yours
+
+- Address bar at the top or at the bottom, a button of your choice next to it, bars that slide away while you read
+- A menu whose entries you move and hide
+- Dark, light and black themes, colors from your wallpaper, six landscapes or your own picture
+
+### For the curious
 
 - Your own scripts and styles for any site
 - Error pages that say what really went wrong, with a report to copy
@@ -127,6 +161,7 @@ without it, so the blocker can never hold up a page. A fault in Rust becomes a m
 | [`crates/browser-engine`](crates/browser-engine), [`browser-ffi`](crates/browser-ffi) | What the core asks of an engine; the library the app loads |
 
 More: [Architecture](docs/ARCHITECTURE.md) · [Progress and what is not proven](docs/PROGRESS.md) ·
+[Report on version 0.7](docs/UX_POLISH_REPORT.md) ·
 [Production review](docs/PRODUCTION_REVIEW_REPORT.md) · [Changelog](CHANGELOG.md)
 
 ## Build from source
@@ -149,9 +184,10 @@ key; [RELEASE.md](docs/RELEASE.md) says how to sign.
 
 ## Tests
 
-344 Rust tests, unit tests of the app, and 67 end-to-end tests. Those need no special build: they install
+378 Rust tests, 38 tests of the extension, unit tests of the app, and 91 end-to-end tests. Those need no special build: they install
 the minified release APK, tap and type like a person, and look at the screen. They open real sites, and
-turn on airplane mode to prove that the same checks can fail.
+turn on airplane mode to prove that the same checks can fail. Version 0.7.4 was also
+installed over 0.6.0 on Android 11, 14, 15 and 16, and opened ten times on each.
 
 ```sh
 cd android
@@ -163,7 +199,7 @@ adb shell am instrument -w dev.rustbrowser.e2e/androidx.test.runner.AndroidJUnit
 > [!WARNING]
 > They delete the data of the browser on that device.
 
-What cannot be proven on an emulator is [listed openly](docs/PRODUCTION_REVIEW_REPORT.md#not-proven-here).
+What cannot be proven on an emulator is [listed openly](docs/UX_POLISH_REPORT.md#what-only-a-phone-can-show).
 YouTube with sound is one of these, because YouTube asks emulators to prove that they are a person.
 
 ## Contributing

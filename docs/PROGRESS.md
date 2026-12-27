@@ -28,7 +28,7 @@ All four milestones and the stage after them are built. The gates are decided on
 
 ## Tested
 
-83 tests use the finished release APK from outside, on an emulator with Android 14. It is the
+91 tests use the finished release APK from outside, on an emulator with Android 14. It is the
 ARM64 file for phones itself, run by translation. Releases and new versions of the engine are
 also tested on Android 16. The results of every run are under
 [Actions](https://github.com/Dev-hari1433/rust-browser/actions/workflows/android.yml).
@@ -42,11 +42,11 @@ also tested on Android 16. The results of every run are under
 - Speed, smooth scrolling, battery, mobile data, and changing from Wi-Fi to mobile data.
 - The Android 14 and 16 emulators show the colours of videos wrongly. Android 8 shows them right, so
   the emulators' own video decoder is suspected; a phone has to show it.
-- Android 8 to 13. The app can be installed there, and was tested on Android 8 until
-  26 December 2026.
+- Android 8 to 10, 12 and 13. The app can be installed there, and was tested on Android 8 until
+  26 December 2026. On Android 11, 14, 15 and 16, version 0.7.4 was installed over 0.6.0 and opened ten times on each.
 - A single crash of the browser during a download, once on the Android 14 emulator. It did not come
   back in 54 more downloads, and its cause is unknown.
-- Two crashes in the memory of Gecko's JavaScript compiler, on one Android 14 emulator on
-  26 December 2026, not repeated since. The translation of ARM64 code is suspected.
+- Whether the crashes of Gecko's JavaScript compiler at the start are what closed version 0.7.2 on the owner's
+  phone. On the emulator, 3 of 60 starts ended that way, and none of 60 with the compiler switched off in the main process.
 - Signing with a real key, and Google Play. Without the key, APKs carry a debug key, and Android
   may ask to uninstall the old one first.

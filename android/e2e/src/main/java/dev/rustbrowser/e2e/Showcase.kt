@@ -75,10 +75,10 @@ class Showcase : FeatureTest() {
         app.fill("Learn HTML")
         app.tap(By.desc("Violet"))
         app.tap("Create group")
-        app.see(By.res("group-0"))
+        app.see("Learn HTML")
         repeat(3) {
             val tab = app.find(By.res("tab-3"), 2_000)?.visibleBounds ?: return@repeat
-            val group = app.see(By.res("group-0")).visibleBounds
+            val group = app.see("Learn HTML").parent.visibleBounds
             app.device.drag(tab.centerX(), tab.centerY(), group.centerX(), group.centerY(), 40)
         }
         take("tabs")
@@ -116,6 +116,8 @@ class Showcase : FeatureTest() {
             app.tapInPage("Get $index")
             if (index == 0) app.allowInAndroid()
             SystemClock.sleep(3_000)
+            // A touch can be lost on a busy emulator.
+            if (site.hits("/file$index") == 0) app.tapInPage("Get $index")
         }
         app.menu("Downloads")
         app.see("Today")
@@ -125,7 +127,7 @@ class Showcase : FeatureTest() {
     /** Big Buck Bunny, by the Blender Foundation, under CC BY 3.0. */
     @Test
     fun smallWindow() {
-        app.type("https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.360p.vp9.webm#t=62")
+        app.type("https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.480p.vp9.webm#t=62")
         SystemClock.sleep(10_000)
         // The engine waits for a touch before anything makes a sound.
         if (!app.isPlayingSound()) app.device.click(app.device.displayWidth / 2, app.device.displayHeight * 45 / 100)

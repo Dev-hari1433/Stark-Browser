@@ -4,7 +4,12 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 
 ## Unreleased
 
+## 0.7.4 - 2026-12-27
+
 ### Added
+- A button for the small video window next to the shield, while a page plays a video.
+- If the browser could not start, it says why, with a report to copy and a button to open it again.
+- A hint if the phone or its settings do not allow small video windows.
 - Bottom bar with Home, Bookmarks, Search, Tabs and Menu, and a button of your choice next to the
   address.
 - A menu whose entries you can move and hide, "Shred site data", recent tabs, and links copied without tracking.
@@ -29,6 +34,9 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 - Reader mode is only offered at the bottom of a page if you switch that on. It is in the menu.
 
 ### Fixed
+- A crash at the start, in the engine's own code generator. It is switched off in the main process, where it is not needed. Pages keep it.
+- YouTube is not told any more that the browser was left, so that its videos can go on in the small window and in the
+  background. Tested with a page that behaves like YouTube, not with YouTube itself.
 - The keyboard cannot stay open any more after you leave the address field.
 - With fast internet and slow storage, a large download used only one of its four connections, and
   could not be stopped for a while.
