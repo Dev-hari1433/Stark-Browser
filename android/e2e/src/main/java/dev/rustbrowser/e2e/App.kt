@@ -171,9 +171,15 @@ class App {
     fun seeNoMore(what: BySelector, timeout: Long = 20_000) =
         waitUntil("$what is gone", timeout) { find(what, 0) == null }
 
+    /** Something that is redrawn while the condition looks at it counts as "not yet". */
     fun waitUntil(what: String, timeout: Long = 40_000, condition: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + timeout
-        while (!condition()) {
+        fun holds() = try {
+            condition()
+        } catch (error: StaleObjectException) {
+            false
+        }
+        while (!holds()) {
             check(SystemClock.uptimeMillis() < end) { "Waited in vain until $what\nOn screen: ${visibleTexts()}" }
             SystemClock.sleep(300)
         }
