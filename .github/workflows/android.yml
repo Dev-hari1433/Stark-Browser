@@ -158,9 +158,15 @@ jobs:
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256'
           cd "$RUNNER_TEMP/apk" && ls -l && sha256sum -- * | tee /tmp/sha256.txt && mv /tmp/sha256.txt .
           { echo '### SHA-256'; echo '```'; cat sha256.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Name the APK for people
+        run: |
+          apk=$RUNNER_TEMP/apk/rust-browser-arm64-v8a.apk
+          version=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/aapt2" dump badging "$apk" | sed -nE "s/^package: .* versionName='([^']+)'.*/\\1/p")
+          cp "$apk" "$RUNNER_TEMP/stark-browser-${version:?}-arm64-v8a.apk"
+          echo "NAMED=$RUNNER_TEMP/stark-browser-$version-arm64-v8a.apk" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
-          path: ${{ runner.temp }}/apk/rust-browser-arm64-v8a.apk
+          path: ${{ env.NAMED }}
           archive: false
           if-no-files-found: error
           retention-days: 30
