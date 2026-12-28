@@ -115,6 +115,9 @@ class App {
     /** Whether notifications come down from the top of the screen. */
     fun headsUp(on: Boolean) {
         shell("settings put global heads_up_notifications_enabled ${if (on) 1 else 0}")
+        // Android 16 holds them back for two minutes after it has started and after airplane mode, when
+        // many can arrive at once. Until then they only are in the drawer.
+        if (on && Build.VERSION.SDK_INT >= 35) shell("settings put system notification_cooldown_enabled 0")
     }
 
     /** There is no shell that knows what `*` means, so every file has to be named. */
