@@ -125,8 +125,7 @@ class LibraryTest : FeatureTest() {
         app.waitUntil("Android shows how far it is") {
             app.shell("dumpsys notification --noredact").let { "e2e-waves.bin" in it && " of 3" in it }
         }
-        app.device.openNotification()
-        app.see(By.textContains("e2e-waves.bin"))
+        app.openDrawer(By.textContains("e2e-waves.bin"))
         SystemClock.sleep(1_500)
         app.screenshot("download-notifications")
         app.device.pressBack()
@@ -203,8 +202,7 @@ class LibraryTest : FeatureTest() {
             app.shell("am kill $APP")
             app.pid().isEmpty()
         }
-        app.device.openNotification()
-        app.see(By.text("Download paused"))
+        app.openDrawer(By.text("Download paused"))
         app.screenshot("download-paused")
         app.tap(By.text("Continue"))
         app.waitUntil("the file is whole", 90_000) { sha256Of("e2e-night.bin") == sha256(content) }

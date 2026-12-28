@@ -206,6 +206,19 @@ class App {
         Int.MAX_VALUE
     }
 
+    /**
+     * Opens Android's drawer of notifications and waits for one in it. Android 16 sometimes leaves
+     * it closed when it is asked while another one is still at the top of the screen.
+     */
+    fun openDrawer(what: BySelector) {
+        repeat(3) {
+            device.openNotification()
+            if (find(what) != null) return
+            Log.w("E2E", "The drawer does not show it yet: ${visibleTexts("com.android.systemui")}")
+        }
+        see(what)
+    }
+
     /** Pulls the page down, which also brings the bars back. */
     fun swipeDown() {
         val middle = device.displayWidth / 2
