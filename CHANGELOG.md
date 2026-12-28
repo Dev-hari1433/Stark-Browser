@@ -4,11 +4,14 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 
 ## Unreleased
 
-## [0.8.1] - 2026-12-28
+## [0.8.2] - 2026-12-28
 
 ### Changed
 - The first version signed with the release key. Uninstall an older version once before installing it, which
   deletes its bookmarks and settings. Later versions install over it.
+
+### Fixed
+- On Android 16, "Download complete" came down from the top only while no older notice about a download was left.
 
 ## [0.8.0] - 2026-12-27
 
@@ -81,5 +84,5 @@ The first public preview.
 ### Fixed
 - The likely cause of a rare crash during downloads: a foreground service that stopped too early.
 
-[0.8.1]: https://github.com/Dev-hari1433/Stark-Browser/releases/tag/v0.8.1
+[0.8.2]: https://github.com/Dev-hari1433/Stark-Browser/releases/tag/v0.8.2
 [0.8.0]: https://github.com/Dev-hari1433/Stark-Browser/releases/tag/v0.8.0

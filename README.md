@@ -9,7 +9,7 @@ Pages by [GeckoView](https://geckoview.dev), the engine of Firefox. Decisions by
 Interface in Kotlin and Jetpack Compose.
 
 [![Android](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml)
-[![Release 0.8.1](docs/images/badges/release.svg)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
+[![Release 0.8.2](docs/images/badges/release.svg)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
 [![Download the APK](docs/images/badges/download.svg)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
 [![License: MIT](docs/images/badges/license.svg)](LICENSE)
 
@@ -47,7 +47,7 @@ Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 3. Compare the file with `SHA256.txt` of the release, if you want to be sure.
 
 > [!NOTE]
-> From 0.8.1 on, releases are signed with the project's own key and install over each other. Version 0.8.0 and
+> From 0.8.2 on, releases are signed with the project's own key and install over each other. Version 0.8.0 and
 > older had a debug key: uninstall them once, which deletes their bookmarks and settings. Not on Google Play yet.
 
 ## Screenshots

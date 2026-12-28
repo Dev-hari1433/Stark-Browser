@@ -6,6 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.util.Log
@@ -25,19 +28,24 @@ class DownloadNotices(private val context: Context) {
     private val notifications = NotificationChannels.create(context)
     private var before: Map<ULong, DownloadState>? = null
 
+    /** When this has last shown something. Android lists it a moment later. */
+    private var shownAt = -SETTLED_MS
+    private val later = Handler(Looper.getMainLooper())
+
     /** Call with every change. */
     fun update(downloads: List<DownloadInfo>) {
         val known = before
         before = downloads.associate { it.id to it.state }
         // What was there before the app started is no news.
         if (known == null) return forget(downloads)
-        (known.keys - downloads.map { it.id }.toSet()).forEach(::withdraw)
+        val withdrawn = (known.keys - downloads.map { it.id }.toSet()).toMutableSet()
         for (download in changed(known, downloads)) {
             when (download.state) {
                 DownloadState.SAVED, DownloadState.PAUSED, DownloadState.FAILED -> show(download)
-                else -> withdraw(download.id)
+                else -> withdrawn += download.id
             }
         }
+        withdraw(withdrawn.map { it.toInt() }.toSet())
     }
 
     private fun show(download: DownloadInfo) {
@@ -49,6 +57,8 @@ class DownloadNotices(private val context: Context) {
             .setContentTitle(name)
             .setContentIntent(showList(context))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setGroup(GROUP)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
         when (download.state) {
             DownloadState.SAVED -> {
                 val size = Formatter.formatShortFileSize(context, download.received.toLong())
@@ -67,19 +77,52 @@ class DownloadNotices(private val context: Context) {
                 .addAction(R.drawable.ic_play, context.getString(R.string.try_again), command(context, download.id, Command.CONTINUE))
         }
         try {
+            shownAt = SystemClock.elapsedRealtime()
+            notifications.notify(GROUP, 0, group())
             notifications.notify(TAG, download.id.toInt(), builder.build())
         } catch (error: RuntimeException) {
             Log.w("RustBrowser", "The news about a download cannot be shown", error)
         }
     }
 
+    /**
+     * What Android shows for several of them. Without it, Android 16 makes a group of its own as
+     * soon as there are two, and keeps the later ones silent: they no longer come down from the top.
+     */
+    private fun group() = NotificationCompat.Builder(context, NotificationChannels.DOWNLOADED)
+        .setSmallIcon(R.drawable.ic_download)
+        .setContentTitle(context.getString(R.string.downloads))
+        .setContentIntent(showList(context))
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setAutoCancel(true)
+        .setGroup(GROUP)
+        .setGroupSummary(true)
+        .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+        .build()
+
     /** Withdraws the news about downloads that ended with the app, as those of private tabs do. */
     private fun forget(downloads: List<DownloadInfo>) {
         val ids = downloads.map { it.id.toInt() }.toSet()
-        notifications.activeNotifications.filter { it.tag == TAG && it.id !in ids }.forEach { notifications.cancel(TAG, it.id) }
+        val gone = notifications.activeNotifications.filter { it.tag == TAG && it.id !in ids }.map { it.id }.toSet()
+        withdraw(gone)
+        // It can have lost its last one while the app was not there.
+        if (gone.isEmpty()) endEmptyGroup(gone)
     }
 
-    private fun withdraw(id: ULong) = notifications.cancel(TAG, id.toInt())
+    private fun withdraw(ids: Set<Int>) {
+        if (ids.isEmpty()) return
+        ids.forEach { notifications.cancel(TAG, it) }
+        endEmptyGroup(ids)
+    }
+
+    /** What is still in the group would go with it, so this waits until Android lists all of it. */
+    private fun endEmptyGroup(gone: Set<Int>) {
+        if (SystemClock.elapsedRealtime() - shownAt < SETTLED_MS) {
+            later.postDelayed({ endEmptyGroup(emptySet()) }, SETTLED_MS)
+        } else if (notifications.activeNotifications.none { it.tag == TAG && it.id !in gone }) {
+            notifications.cancel(GROUP, 0)
+        }
+    }
 
     private fun openFile(download: DownloadInfo, uri: String): PendingIntent {
         val open = Intent(Intent.ACTION_VIEW)
@@ -98,6 +141,8 @@ class DownloadNotices(private val context: Context) {
 
         const val SHOW_LIST = "dev.rustbrowser.SHOW_DOWNLOADS"
         private const val TAG = "download"
+        private const val GROUP = "downloads"
+        private const val SETTLED_MS = 2_000L
         internal const val COMMAND = "dev.rustbrowser.DOWNLOAD"
         internal const val DOWNLOAD = "download"
         internal const val ACTION = "action"
