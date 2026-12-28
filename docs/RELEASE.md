@@ -37,11 +37,13 @@ Android does not accept a new key for an installed app.
 To try the key without a tag, start the workflow "Android" by hand with "sign". The build stops if the
 certificate is not the one written in `android.yml`.
 
-## A preview without a key
+## Without a tag
 
 The workflow "Release", started by hand with the number of a green run of "Android" and a version,
-publishes the APK of that run as a pre-release. The text comes from `docs/releases/<version>.md`.
-Such an APK carries a debug key. That key proves nothing about who made the file, so compare the
+publishes the APK of that run at once, so try that APK on a phone before. The text comes from
+`docs/releases/<version>.md`. "preview" marks it as a pre-release.
+
+If that run was not started with "sign", the APK carries a debug key. That key proves nothing about who made the file, so compare the
 SHA-256, and expect to uninstall the preview before the first signed release.
 
 ## The engine
