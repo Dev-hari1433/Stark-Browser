@@ -29,10 +29,13 @@ Android does not accept a new key for an installed app.
 
 ## Each time
 
-1. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, write down what is new in `CHANGELOG.md`, change the version in `docs/images/badges/release.svg`, and merge that.
+1. Write the text of the release in `docs/releases/<version>.md`. Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, write down what is new in `CHANGELOG.md`, change the version in `docs/images/badges/release.svg`, and merge that.
 2. `git tag v1.0.0 && git push origin v1.0.0`
 3. Install the APK of the draft on a phone and go through the gates in PRODUCTION_PLAN.md.
 4. Publish the draft, or upload the `.aab` to the internal test track of Google Play.
+
+To try the key without a tag, start the workflow "Android" by hand with "sign". The build stops if the
+certificate is not the one written in `android.yml`.
 
 ## A preview without a key
 
