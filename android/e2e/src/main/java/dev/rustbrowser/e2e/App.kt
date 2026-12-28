@@ -582,8 +582,8 @@ class App {
         if (Build.VERSION.SDK_INT >= 33) SystemClock.sleep(8_000)
     }
 
-    fun visibleTexts(): String = try {
-        device.findObjects(By.pkg(APP)).mapNotNull(::textOf).distinct().joinToString(" | ").take(2000)
+    fun visibleTexts(owner: String = APP): String = try {
+        device.findObjects(By.pkg(owner)).mapNotNull(::textOf).distinct().joinToString(" | ").take(2000)
     } catch (error: StaleObjectException) {
         "(changing)"
     }
