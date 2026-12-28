@@ -4,6 +4,12 @@ What is new for people who use the browser. Versions follow [Semantic Versioning
 
 ## Unreleased
 
+## [0.8.1] - 2026-12-28
+
+### Changed
+- The first version signed with the release key. Uninstall an older version once before installing it, which
+  deletes its bookmarks and settings. Later versions install over it.
+
 ## [0.8.0] - 2026-12-27
 
 ### Changed
@@ -75,4 +81,5 @@ The first public preview.
 ### Fixed
 - The likely cause of a rare crash during downloads: a foreground service that stopped too early.
 
+[0.8.1]: https://github.com/Dev-hari1433/Stark-Browser/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Dev-hari1433/Stark-Browser/releases/tag/v0.8.0
