@@ -94,8 +94,7 @@ class VideoTest : FeatureTest() {
         assertItGoesOn("it plays again")
         app.shell("cmd media_session dispatch next")
         site.waitForWords("next one")
-        app.device.openNotification()
-        app.see(By.textContains("The lighthouse"))
+        app.openDrawer(By.textContains("The lighthouse"))
         app.screenshot("media-notification")
         app.device.pressBack()
 

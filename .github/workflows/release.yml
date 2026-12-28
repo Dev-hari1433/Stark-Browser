@@ -1,5 +1,5 @@
 # Builds, signs and tests a version, and drafts a release for it. Started by a tag such as
-# v1.0.0. Started by hand, it publishes a preview from the APK of an earlier, green run. See docs/RELEASE.md.
+# v1.0.0. Started by hand, it publishes the APK of an earlier, green run. See docs/RELEASE.md.
 name: Release
 
 on:
@@ -8,13 +8,16 @@ on:
   workflow_dispatch:
     inputs:
       run:
-        description: The run of "Android" whose APK becomes the preview
+        description: The run of "Android" whose APK is published
         type: string
         required: true
       version:
         description: Its version, such as 0.6.0
         type: string
         required: true
+      preview:
+        description: Mark it as a preview, so that it is not the latest release
+        type: boolean
 
 permissions:
   contents: read
@@ -59,10 +62,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
 
-  # Without a key there can be no signed release yet, but people can already try the browser.
-  preview:
+  # The APK is signed if that run was started with "sign".
+  publish:
     if: github.event_name == 'workflow_dispatch'
-    name: Publish a preview
+    name: Publish
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -72,6 +75,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RUN: ${{ inputs.run }}
       VERSION: ${{ inputs.version }}
+      PREVIEW: ${{ inputs.preview }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -99,5 +103,5 @@ jobs:
           grep ' rust-browser-arm64-v8a.apk$' sha256.txt | sha256sum -c
           mv rust-browser-arm64-v8a.apk "$file"
           sha256sum "$file" | tee SHA256.txt
-          gh release create "v$VERSION" --prerelease --target "$GITHUB_SHA" --title "Stark Browser $VERSION" \
+          gh release create "v$VERSION" --prerelease="$PREVIEW" --target "$GITHUB_SHA" --title "Stark Browser $VERSION" \
             --notes-file "../docs/releases/$VERSION.md" "$file" SHA256.txt

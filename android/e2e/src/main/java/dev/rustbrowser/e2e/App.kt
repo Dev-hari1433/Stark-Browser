@@ -115,6 +115,9 @@ class App {
     /** Whether notifications come down from the top of the screen. */
     fun headsUp(on: Boolean) {
         shell("settings put global heads_up_notifications_enabled ${if (on) 1 else 0}")
+        // Android 16 holds them back for two minutes after it has started and after airplane mode, when
+        // many can arrive at once. Until then they only are in the drawer.
+        if (on && Build.VERSION.SDK_INT >= 35) shell("settings put system notification_cooldown_enabled 0")
     }
 
     /** There is no shell that knows what `*` means, so every file has to be named. */
@@ -201,6 +204,19 @@ class App {
         item.visibleCenter.y
     } catch (error: StaleObjectException) {
         Int.MAX_VALUE
+    }
+
+    /**
+     * Opens Android's drawer of notifications and waits for one in it. Android 16 sometimes leaves
+     * it closed when it is asked while another one is still at the top of the screen.
+     */
+    fun openDrawer(what: BySelector) {
+        repeat(3) {
+            device.openNotification()
+            if (find(what) != null) return
+            Log.w("E2E", "The drawer does not show it yet: ${visibleTexts("com.android.systemui")}")
+        }
+        see(what)
     }
 
     /** Pulls the page down, which also brings the bars back. */
@@ -579,8 +595,8 @@ class App {
         if (Build.VERSION.SDK_INT >= 33) SystemClock.sleep(8_000)
     }
 
-    fun visibleTexts(): String = try {
-        device.findObjects(By.pkg(APP)).mapNotNull(::textOf).distinct().joinToString(" | ").take(2000)
+    fun visibleTexts(owner: String = APP): String = try {
+        device.findObjects(By.pkg(owner)).mapNotNull(::textOf).distinct().joinToString(" | ").take(2000)
     } catch (error: StaleObjectException) {
         "(changing)"
     }

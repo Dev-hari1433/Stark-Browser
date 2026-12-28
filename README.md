@@ -9,7 +9,7 @@ Pages by [GeckoView](https://geckoview.dev), the engine of Firefox. Decisions by
 Interface in Kotlin and Jetpack Compose.
 
 [![Android](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/Dev-hari1433/Stark-Browser/actions/workflows/android.yml)
-[![Release 0.8.1](docs/images/badges/release.svg)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
+[![Release 0.8.2](docs/images/badges/release.svg)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
 [![Download the APK](docs/images/badges/download.svg)](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)
 [![License: MIT](docs/images/badges/license.svg)](LICENSE)
 
@@ -39,7 +39,7 @@ Interface in Kotlin and Jetpack Compose.
 
 ## Download
 
-**[Get the newest APK from Releases](https://github.com/Dev-hari1433/Stark-Browser/releases)**. It needs
+**[Get the newest APK from Releases](https://github.com/Dev-hari1433/Stark-Browser/releases/latest)**. It needs
 Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 
 1. Download the `.apk` file and open it.
@@ -47,7 +47,7 @@ Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 3. Compare the file with `SHA256.txt` of the release, if you want to be sure.
 
 > [!NOTE]
-> From 0.8.1 on, releases are signed with the project's own key and install over each other. Version 0.8.0 and
+> From 0.8.2 on, releases are signed with the project's own key and install over each other. Version 0.8.0 and
 > older had a debug key: uninstall them once, which deletes their bookmarks and settings. Not on Google Play yet.
 
 ## Screenshots
@@ -77,7 +77,15 @@ Android 8 or newer and a 64-bit ARM phone, which nearly all current ones are.
 
 ## What is new
 
-- **A new name and logo:** Rust Browser is now Stark Browser, with a hawk as its logo. It installs over the old one and keeps your bookmarks and settings.
+**In 0.8.2**
+
+- **Signed with the project's own key:** from now on, a new version installs over the one before and keeps your
+  bookmarks and settings. Only 0.8.0 and older have to be uninstalled first.
+- **"Download complete" comes down from the top on Android 16** too, also while older download notices are still there.
+
+**In 0.7 and 0.8.0**
+
+- **A new name and logo:** Rust Browser is now Stark Browser, with a hawk as its logo.
 - **A button for the small video window**, next to the shield while a video plays. The window also opens by itself when
   you leave the browser.
 - **Five buttons within reach of your thumb:** Home, Bookmarks, Search, Tabs and Menu. The menu can be arranged as you like.
@@ -155,8 +163,9 @@ flowchart TB
 ```
 
 The interface says what you want, the Rust core decides, and the engine does it. For each request of a
-page, the extension asks the block lists in Rust. An answer takes 50 ms at most, or the page goes on
-without it, so the blocker can never hold up a page. A fault in Rust becomes a message and not a crash.
+page, the extension asks the block lists in Rust. It waits 50 ms for the answer, then the request
+starts. An answer that comes up to a second later still stops it, so pages never hang
+on a busy phone. A fault in Rust becomes a message and not a crash.
 
 | Path | What it is |
 |---|---|
@@ -193,7 +202,7 @@ key; [RELEASE.md](docs/RELEASE.md) says how to sign.
 ## Tests
 
 378 Rust tests, 38 tests of the extension, unit tests of the app, and 91 end-to-end tests. Those need no special build: they install
-the minified release APK, tap and type like a person, and look at the screen. They open real sites, and
+the minified release APK, tap and type like a person, and look at the screen. Releases run them on Android 14 and 16. They open real sites, and
 turn on airplane mode to prove that the same checks can fail. Version 0.7.4 was also
 installed over 0.6.0 on Android 11, 14, 15 and 16, and opened ten times on each.
 

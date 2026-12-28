@@ -39,8 +39,8 @@ android {
         applicationId = "dev.rustbrowser"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.8.1"
+        versionCode = 14
+        versionName = "0.8.2"
         ndk { abiFilters += abi }
         buildConfigField("String", "GECKOVIEW_VERSION", "\"${libs.versions.geckoview.get()}\"")
         // Error reports name it, so that they lead to the exact source.

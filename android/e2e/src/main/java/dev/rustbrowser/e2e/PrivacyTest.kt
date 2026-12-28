@@ -113,6 +113,9 @@ class PrivacyTest : FeatureTest() {
         onAds()
         open("/ads", "Ads")
         app.see(By.desc("2 requests blocked on this page"))
+        // The browser loads the last page again when it starts, and that would count its ads once more.
+        site.page("/plain", "Plain", "#fff", "<h1>Plain</h1>")
+        open("/plain", "Plain")
         app.goHome()
         app.see(By.res("start-page"))
         app.waitUntil("both are counted") { "2" in counted() }
