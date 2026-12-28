@@ -74,10 +74,11 @@ class LibraryTest : FeatureTest() {
     /**
      * Whether Android has let a notification of the app down from the top. It says so in its own
      * record: what it draws there is not among the things that a test can find on the screen.
+     * Since Android 16, the record also says who wanted it there.
      */
     private fun cameDown(key: String) =
         app.shell("dumpsys activity service com.android.systemui/.SystemUIService NotifHeadsUpLog").lineSequence()
-            .any { "set entry pinned" in it && "|dev.rustbrowser|" in it && key in it && "pinned: true" in it }
+            .any { "set entry pinned" in it && "|dev.rustbrowser|" in it && key in it && ("pinned: true" in it || "pinned: PinnedBy" in it) }
 
     @Test
     fun downloads() {
